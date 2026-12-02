@@ -1,0 +1,6 @@
+{
+  "name": "Sungailiat BizMap",
+  "description": "Sistem Informasi Geospasial untuk menemukan, memetakan, dan mengevaluasi lokasi bisnis strategis di Kota Sungailiat, Kabupaten Bangka.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
