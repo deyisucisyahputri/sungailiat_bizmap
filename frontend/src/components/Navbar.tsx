@@ -9,9 +9,11 @@ export type PageTab =
   | 'browser'
   | 'recommendations'
   | 'history'
+  | 'investor'
+  | 'fees'
   | 'analyst'
   | 'admin'
-  | 'customer'
+  | 'business'
   | 'city'
   | 'auth';
 
@@ -32,16 +34,18 @@ export function Navbar({ activeTab, onNavigate, onLogout }: NavbarProps) {
     { id: 'browser', label: 'Jelajah Lokasi' },
   ];
 
-  if (user?.role === 'PELANGGAN') {
-    navItems.push({ id: 'customer', label: 'Dasbor Pelanggan' });
-  } else if (user?.role === 'INVESTOR') {
-    navItems.push({ id: 'recommendations', label: 'Rekomendasi' });
+  if (user?.role === 'PELAKU_USAHA') {
+    navItems.push({ id: 'business', label: 'Dasbor Pelaku Usaha' });
+    navItems.push({ id: 'recommendations', label: 'Rekomendasi Lokasi' });
     navItems.push({ id: 'history', label: 'Riwayat Evaluasi' });
+  } else if (user?.role === 'INVESTOR') {
+    navItems.push({ id: 'investor', label: 'Dasbor Pemilik Tempat' });
   } else if (user?.role === 'ANALYST') {
     navItems.push({ id: 'analyst', label: 'Panel Analis' });
     navItems.push({ id: 'history', label: 'Riwayat Evaluasi' });
   } else if (user?.role === 'ADMIN') {
     navItems.push({ id: 'admin', label: 'Dasbor Admin' });
+    navItems.push({ id: 'fees', label: 'Biaya Aplikasi' });
     navItems.push({ id: 'history', label: 'Riwayat Evaluasi' });
   } else if (user?.role === 'TATA_KOTA') {
     navItems.push({ id: 'city', label: 'Dasbor Tata Kota' });

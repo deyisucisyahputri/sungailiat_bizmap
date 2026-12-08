@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AdminDashboardView } from './components/AdminDashboardView';
+import { AdminApplicationFeeView } from './components/AdminApplicationFeeView';
 import { AnalystPanelView } from './components/AnalystPanelView';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AuthView } from './components/AuthView';
@@ -8,6 +9,7 @@ import { CustomerDashboardView } from './components/CustomerDashboardView';
 import { FeasibilityModal } from './components/FeasibilityModal';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
+import { InvestorDashboardView } from './components/InvestorDashboardView';
 import { LocationBrowserView } from './components/LocationBrowserView';
 import { Navbar, type PageTab } from './components/Navbar';
 import { RecommendationsView } from './components/RecommendationsView';
@@ -52,8 +54,8 @@ function BizMapAppShell() {
   }, [isAuthenticated, loadGeoData]);
 
   const roleHomeTab: Record<UserRole, PageTab> = {
-    PELANGGAN: 'customer',
-    INVESTOR: 'recommendations',
+    PELAKU_USAHA: 'business',
+    INVESTOR: 'investor',
     ANALYST: 'analyst',
     ADMIN: 'admin',
     TATA_KOTA: 'city',
@@ -62,9 +64,11 @@ function BizMapAppShell() {
   // Proteksi rute berdasarkan peran pengguna
   const handleNavigate = (tab: PageTab) => {
     const requiredRoles: Partial<Record<PageTab, UserRole[]>> = {
-      customer: ['PELANGGAN'],
-      recommendations: ['INVESTOR'],
-      history: ['INVESTOR', 'ANALYST', 'ADMIN'],
+      business: ['PELAKU_USAHA'],
+      recommendations: ['PELAKU_USAHA'],
+      investor: ['INVESTOR'],
+      fees: ['ADMIN'],
+      history: ['PELAKU_USAHA', 'ANALYST', 'ADMIN'],
       analyst: ['ANALYST'],
       admin: ['ADMIN'],
       city: ['TATA_KOTA'],
@@ -145,7 +149,7 @@ function BizMapAppShell() {
     setAuthNotice(null);
     setAuthNoticeTone('info');
     setRoleAccessNotice(null);
-    if (pendingSpotId && signedInUser.role === 'INVESTOR') {
+    if (pendingSpotId && signedInUser.role === 'PELAKU_USAHA') {
       const targetId = pendingSpotId;
       setPendingSpotId(null);
       setActiveTab('map');
@@ -236,11 +240,15 @@ function BizMapAppShell() {
           <HistoryView zones={zones} refreshKey={historyRefreshKey} />
         )}
 
-        {activeTab === 'customer' && user?.role === 'PELANGGAN' && (
+        {activeTab === 'business' && user?.role === 'PELAKU_USAHA' && (
           <CustomerDashboardView
             spots={spots}
             onFocusOnMap={(spot) => handleFocusOnMap(spot.location)}
           />
+        )}
+
+        {activeTab === 'investor' && user?.role === 'INVESTOR' && (
+          <InvestorDashboardView zones={zones} onDataChanged={loadGeoData} />
         )}
 
         {activeTab === 'city' && user?.role === 'TATA_KOTA' && (
@@ -263,6 +271,8 @@ function BizMapAppShell() {
             }}
           />
         )}
+
+        {activeTab === 'fees' && user?.role === 'ADMIN' && <AdminApplicationFeeView />}
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-5 text-sm text-slate-600">

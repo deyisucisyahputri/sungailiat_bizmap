@@ -14,7 +14,7 @@ export async function getAllInvestors(_req, res, next) {
          u.role
        FROM investors i
        JOIN users u ON u.user_id = i.user_id
-       WHERE u.role = 'INVESTOR'
+       WHERE u.role = 'PELAKU_USAHA'
        ORDER BY i.investor_id ASC`
     );
     return sendSuccess(res, rows);
@@ -46,6 +46,42 @@ export async function getMyInvestorProfile(req, res, next) {
   }
 }
 
+export async function getMyOwnedSpots(req, res, next) {
+  try {
+    const rows = await query(
+      `SELECT s.spot_id, s.zone_id, s.spot_code, s.name, s.address,
+              s.price, s.size, s.description, s.status AS spot_status,
+              ST_X(s.location) AS lat, ST_Y(s.location) AS lng,
+              z.zone_name, z.commercial_type, z.target_market,
+              s.owner_user_id,
+              (SELECT COUNT(*) FROM rental_applications ra WHERE ra.spot_id = s.spot_id) AS rental_applications,
+              (SELECT COUNT(*) FROM rental_applications ra
+               WHERE ra.spot_id = s.spot_id AND ra.status = 'PENDING') AS pending_reviews,
+              (SELECT COUNT(*) FROM rental_applications ra
+               WHERE ra.spot_id = s.spot_id AND ra.status = 'ACTIVE') AS active_rentals,
+              (SELECT COALESCE(SUM(rb.amount), 0)
+               FROM rental_bills rb
+               JOIN rental_applications ra ON ra.application_id = rb.application_id
+               WHERE ra.spot_id = s.spot_id AND rb.status = 'PAID') AS paid_revenue
+       FROM business_spots s
+       JOIN business_zones z ON z.zone_id = s.zone_id
+       WHERE s.owner_user_id = ?
+       ORDER BY s.spot_id ASC`,
+      [req.user.user_id]
+    );
+    return sendSuccess(res, rows.map((row) => ({
+      ...row,
+      location: { lat: Number(row.lat), lng: Number(row.lng) },
+      rental_applications: Number(row.rental_applications || 0),
+      pending_reviews: Number(row.pending_reviews || 0),
+      active_rentals: Number(row.active_rentals || 0),
+      paid_revenue: Number(row.paid_revenue || 0),
+    })));
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function createInvestor(req, res, next) {
   try {
     const targetUserId =
@@ -59,7 +95,7 @@ export async function createInvestor(req, res, next) {
     if (userRows.length === 0) {
       return sendError(res, 'Pengguna terkait tidak ditemukan.', 404);
     }
-    if (userRows[0].role !== 'INVESTOR') {
+    if (userRows[0].role !== 'PELAKU_USAHA') {
       return sendError(res, 'Profil investasi hanya dapat dibuat untuk akun Pelaku Usaha.', 400);
     }
 
@@ -113,7 +149,7 @@ export async function updateInvestor(req, res, next) {
     if (rows.length === 0) {
       return sendError(res, 'Profil investor tidak ditemukan.', 404);
     }
-    if (rows[0].role !== 'INVESTOR') {
+    if (rows[0].role !== 'PELAKU_USAHA') {
       return sendError(res, 'Profil ini bukan milik akun Pelaku Usaha.', 400);
     }
 

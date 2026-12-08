@@ -6,7 +6,7 @@ export async function getDashboardStats(_req, res, next) {
     const [[zoneCount]] = [await query('SELECT COUNT(*) AS total FROM business_zones')];
     const [[spotCount]] = [await query('SELECT COUNT(*) AS total FROM business_spots')];
     const [[investorCount]] = [
-      await query("SELECT COUNT(*) AS total FROM users WHERE role = 'INVESTOR'"),
+      await query("SELECT COUNT(*) AS total FROM users WHERE role = 'PELAKU_USAHA'"),
     ];
     const [[avgScoreRow]] = [
       await query('SELECT COALESCE(ROUND(AVG(score), 2), 0) AS avg_score FROM business_sessions'),
@@ -19,6 +19,7 @@ export async function getDashboardStats(_req, res, next) {
       AVAILABLE: 0,
       OCCUPIED: 0,
       RESERVED: 0,
+      INACTIVE: 0,
     };
     for (const row of spotsByStatusRows) {
       spotsPerStatus[row.status] = Number(row.total);

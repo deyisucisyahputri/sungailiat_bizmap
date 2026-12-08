@@ -13,21 +13,21 @@ import { handleValidationErrors } from '../middleware/errorHandler.js';
 
 const router = Router();
 
-router.get('/recommendations', authenticate, authorizeRoles('INVESTOR'), getRecommendations);
+router.get('/recommendations', authenticate, authorizeRoles('PELAKU_USAHA'), getRecommendations);
 router.get(
   '/preview/:spot_id',
   authenticate,
-  authorizeRoles('INVESTOR', 'ANALYST', 'ADMIN'),
+  authorizeRoles('PELAKU_USAHA', 'ANALYST', 'ADMIN'),
   [param('spot_id').isInt({ min: 1 }).withMessage('ID titik tidak valid'), handleValidationErrors],
   getFeasibilityPreview
 );
 
-router.get('/', authenticate, authorizeRoles('INVESTOR', 'ANALYST', 'ADMIN'), getSessions);
+router.get('/', authenticate, authorizeRoles('PELAKU_USAHA', 'ANALYST', 'ADMIN'), getSessions);
 
 router.post(
   '/',
   authenticate,
-  authorizeRoles('INVESTOR'),
+  authorizeRoles('PELAKU_USAHA'),
   [
     body('spot_id').isInt({ min: 1 }).withMessage('Titik lokasi wajib dipilih'),
     handleValidationErrors,

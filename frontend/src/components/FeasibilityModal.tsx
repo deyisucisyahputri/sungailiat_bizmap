@@ -71,7 +71,7 @@ export function FeasibilityModal({
       onNeedAuth();
       return;
     }
-    if (user?.role !== 'INVESTOR') {
+    if (user?.role !== 'PELAKU_USAHA') {
       setError('Hanya akun Pelaku Usaha yang dapat mengajukan evaluasi kelayakan.');
       return;
     }
@@ -92,7 +92,7 @@ export function FeasibilityModal({
   };
 
   const isAdmin = user?.role === 'ADMIN';
-  const canEvaluate = !isAuthenticated || user?.role === 'INVESTOR';
+  const canEvaluate = !isAuthenticated || user?.role === 'PELAKU_USAHA';
   const feasibility = !isAdmin ? spot?.suggested_feasibility : undefined;
   const kiosk = spot && canViewKioskDetails(user?.role) ? resolveKioskInfo(spot) : null;
 
@@ -249,7 +249,7 @@ export function FeasibilityModal({
                       </h4>
                       <p className="text-sm text-slate-600">
                         {investor
-                          ? `Dihitung berdasarkan preferensi sektor Anda (${investor.preferred_sector})`
+                          ? `Dihitung berdasarkan sektor yang Anda minati (${investor.preferred_sector})`
                           : 'Simulasi berdasarkan kecocokan sektor zona'}
                       </p>
                     </div>

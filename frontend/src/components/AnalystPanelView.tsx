@@ -95,7 +95,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
           </h1>
           <p className="mt-1 text-base text-slate-600">
             Verifikasi skor kelayakan otomatis dan tetapkan persetujuan atau penolakan pengajuan
-            investor.
+            Pelaku Usaha.
           </p>
         </div>
 
@@ -184,7 +184,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
 
                   <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-slate-700">
                     <p>
-                      Investor: <strong className="text-slate-900">{s.investor_name}</strong>
+                      Pelaku Usaha: <strong className="text-slate-900">{s.investor_name}</strong>
                     </p>
                     <p>
                       Zona: <strong className="text-slate-900">{s.zone_name}</strong> (
@@ -226,7 +226,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
                   Evaluasi Sesi #{selectedSession.session_id} ({selectedSession.spot_code})
                 </h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Investor: {selectedSession.investor_name} · Zona: {selectedSession.zone_name}
+                  Pelaku Usaha: {selectedSession.investor_name} · Zona: {selectedSession.zone_name}
                 </p>
               </div>
 

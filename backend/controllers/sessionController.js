@@ -12,8 +12,8 @@ export async function getSessions(req, res, next) {
     const conditions = [];
     const params = [];
 
-    if (req.user.role === 'INVESTOR') {
-      conditions.push('inv.user_id = ?');
+    if (req.user.role === 'PELAKU_USAHA') {
+      conditions.push('bs.requester_user_id = ?');
       params.push(req.user.user_id);
     }
 
@@ -161,7 +161,7 @@ export async function getRecommendations(req, res, next) {
 
     const spotRows = await query(
       `SELECT
-         s.spot_id, s.zone_id, s.spot_code, s.status,
+         s.spot_id, s.zone_id, s.spot_code, s.price, s.status,
          ST_X(s.location) AS lat, ST_Y(s.location) AS lng,
          z.zone_name, z.commercial_type, z.target_market,
          (
@@ -180,6 +180,9 @@ export async function getRecommendations(req, res, next) {
     const ranked = spotRows
       .map((row) => {
         const pricing = getKioskPricing(row.spot_code, row.commercial_type);
+        const monthlyPrice = row.price === null || row.price === undefined
+          ? pricing.monthly_price
+          : Number(row.price);
         const feasibility = calculateFeasibilityScore({
           zoneCommercialType: row.commercial_type,
           preferredSector,
@@ -195,8 +198,10 @@ export async function getRecommendations(req, res, next) {
           zone_name: row.zone_name,
           commercial_type: row.commercial_type,
           target_market: row.target_market,
-          monthly_price: pricing.monthly_price,
-          yearly_price: pricing.yearly_price,
+          monthly_price: monthlyPrice,
+          yearly_price: row.price === null || row.price === undefined
+            ? pricing.yearly_price
+            : Number((monthlyPrice * 12).toFixed(2)),
           feasibility,
         };
       })
@@ -274,9 +279,10 @@ export async function createSession(req, res, next) {
     const defaultAnalystId = analystRows[0]?.user_id || null;
 
     const result = await query(
-      `INSERT INTO business_sessions (user_id, investor_id, spot_id, score, status)
-       VALUES (?, ?, ?, ?, 'PENDING')`,
-      [defaultAnalystId, investor.investor_id, spotId, feasibility.total_score]
+      `INSERT INTO business_sessions
+         (user_id, requester_user_id, investor_id, spot_id, score, status)
+       VALUES (?, ?, ?, ?, ?, 'PENDING')`,
+      [defaultAnalystId, req.user.user_id, investor.investor_id, spotId, feasibility.total_score]
     );
 
     const [created] = await query(

@@ -2,6 +2,9 @@ import type {
   BusinessSession,
   BusinessSpot,
   BusinessZone,
+  ApplicationFeeSettings,
+  ApplicationSubscription,
+  OwnedBusinessSpot,
   DashboardStats,
   FeasibilityResult,
   GeoJsonPolygon,
@@ -14,6 +17,8 @@ import type {
   SpotStatus,
   User,
   UserRole,
+  SubscriptionBillingPeriod,
+  SubscriptionPaymentMethod,
 } from '../types';
 
 const API_BASE =
@@ -50,6 +55,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${inMemoryToken}`;
   }
 
+  async function requestBlob(path: string): Promise<Blob> {
+    const headers: Record<string, string> = {};
+    if (inMemoryToken) headers.Authorization = `Bearer ${inMemoryToken}`;
+    const response = await fetch(`${API_BASE}${path}`, { headers });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as Partial<ApiEnvelope<unknown>>;
+      throw new Error(payload.message || `Permintaan gagal (${response.status})`);
+    }
+    return response.blob();
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
@@ -76,7 +92,7 @@ export const api = {
       username: string;
       phone_number: string;
       password: string;
-      role: Extract<UserRole, 'PELANGGAN' | 'INVESTOR'>;
+      role: Extract<UserRole, 'PELAKU_USAHA' | 'INVESTOR'>;
       budget?: number;
       preferred_sector?: string;
     }) =>
@@ -147,12 +163,24 @@ export const api = {
     nearest: (lat: number, lng: number, limit = 5) =>
       request<BusinessSpot[]>(`/spots/nearest?lat=${lat}&lng=${lng}&limit=${limit}`),
     get: (id: number) => request<BusinessSpot>(`/spots/${id}`),
+    suggestedPrice: (lat: number, lng: number, size: number) =>
+      request<{
+        zone_id: number;
+        zone_name: string;
+        commercial_type: string;
+        suggested_monthly_price: number;
+      }>(`/spots/suggested-price?lat=${lat}&lng=${lng}&size=${size}`),
     create: (body: {
       zone_id: number;
       spot_code: string;
-      status: SpotStatus;
+      status?: SpotStatus;
       lat: number;
       lng: number;
+      name: string;
+      address: string;
+      price: number;
+      size: number;
+      description?: string;
     }) =>
       request<BusinessSpot>('/spots', {
         method: 'POST',
@@ -166,10 +194,30 @@ export const api = {
         status: SpotStatus;
         lat: number;
         lng: number;
+        name: string;
+        address: string;
+        price: number;
+        size: number;
+        description?: string;
       }
     ) =>
       request<BusinessSpot>(`/spots/${id}`, {
         method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    updateProperty: (
+      id: number,
+      body: {
+        name?: string;
+        address?: string;
+        price?: number;
+        size?: number;
+        description?: string;
+        status?: SpotStatus;
+      }
+    ) =>
+      request<BusinessSpot>(`/spots/${id}/property`, {
+        method: 'PATCH',
         body: JSON.stringify(body),
       }),
     delete: (id: number) =>
@@ -191,6 +239,8 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
+    ownedSpots: () =>
+      request<OwnedBusinessSpot[]>('/investors/me/spots'),
     delete: (id: number) =>
       request<{ investor_id: number }>(`/investors/${id}`, {
         method: 'DELETE',
@@ -279,10 +329,10 @@ export const api = {
     removeFavorite: (spotId: number) =>
       request<{ spot_id: number }>(`/rentals/favorites/${spotId}`, { method: 'DELETE' }),
     applications: () => request<RentalApplication[]>('/rentals/applications'),
-    apply: (spotId: number) =>
-      request<{ application_id: number; spot_id: number; status: string }>('/rentals/applications', {
+    apply: (spotId: number, duration_months: number) =>
+      request<{ application_id: number; spot_id: number; duration_months: number; status: string }>('/rentals/applications', {
         method: 'POST',
-        body: JSON.stringify({ spot_id: spotId }),
+        body: JSON.stringify({ spot_id: spotId, duration_months }),
       }),
     reviewApplication: (applicationId: number, status: 'APPROVED' | 'REJECTED') =>
       request<{ application_id: number; status: string }>(
@@ -290,16 +340,47 @@ export const api = {
         { method: 'PUT', body: JSON.stringify({ status }) }
       ),
     bills: () => request<RentalBill[]>('/rentals/bills'),
-    submitPayment: (billId: number, paymentReference: string) =>
+    submitPayment: (billId: number, paymentReference: string, proofDataUrl: string) =>
       request<{ bill_id: number }>(`/rentals/bills/${billId}/payment`, {
         method: 'POST',
-        body: JSON.stringify({ payment_reference: paymentReference }),
+        body: JSON.stringify({
+          payment_reference: paymentReference,
+          payment_proof_data_url: proofDataUrl,
+        }),
       }),
+    paymentProof: (billId: number) => requestBlob(`/rentals/bills/${billId}/proof`),
     verifyPayment: (billId: number, status: 'PAID' | 'REJECTED') =>
       request<{ bill_id: number; status: string }>(`/rentals/bills/${billId}/verify`, {
         method: 'PUT',
         body: JSON.stringify({ status }),
       }),
     revenueSummary: () => request<RentalRevenueSummary>('/rentals/admin/summary'),
+    ownerRevenueSummary: () => request<RentalRevenueSummary>('/rentals/owner/summary'),
+  },
+
+  subscriptions: {
+    fees: () => request<ApplicationFeeSettings>('/subscriptions/fees'),
+    updateFees: (body: Pick<ApplicationFeeSettings, 'monthly_amount' | 'yearly_amount'>) =>
+      request<ApplicationFeeSettings>('/subscriptions/fees', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    mine: () => request<ApplicationSubscription[]>('/subscriptions/me'),
+    checkout: (body: {
+      billing_period: SubscriptionBillingPeriod;
+      payment_method: SubscriptionPaymentMethod;
+    }) =>
+      request<{
+        subscription_id: number;
+        order_id: string;
+        redirect_url: string;
+        token: string;
+        amount: number;
+        billing_period: SubscriptionBillingPeriod;
+        payment_method: SubscriptionPaymentMethod;
+      }>('/subscriptions/checkout', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
   },
 };

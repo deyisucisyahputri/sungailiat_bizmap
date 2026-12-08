@@ -54,10 +54,10 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
         preferred_sector: preferredSector,
       });
       setInvestorProfile(saved);
-      setMessage('Profil preferensi investasi berhasil diperbarui.');
+      setMessage('Preferensi Pelaku Usaha berhasil diperbarui.');
       await loadRecommendations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan profil investor');
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan preferensi Pelaku Usaha');
     } finally {
       setSaving(false);
     }
@@ -81,7 +81,7 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44]">
-          Profil Investor & Rekomendasi Lokasi
+          Preferensi Pelaku Usaha & Rekomendasi Lokasi
         </h1>
         <p className="mt-1 text-base text-slate-600">
           Sesuaikan anggaran dan sektor bisnis pilihan untuk menyaring lokasi tersedia terbaik.
@@ -89,13 +89,13 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-        {/* Form Profil Investor */}
+        {/* Profil preferensi Pelaku Usaha */}
         <form
           onSubmit={handleSaveProfile}
           className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-6 space-y-5"
         >
           <div>
-            <h2 className="text-lg font-bold text-[#0A1F44]">Preferensi Investasi Anda</h2>
+            <h2 className="text-lg font-bold text-[#0A1F44]">Preferensi Usaha Anda</h2>
             <p className="text-sm text-slate-600 mt-1">
               Data ini digunakan dalam perhitungan skor kelayakan otomatis.
             </p>
@@ -133,7 +133,7 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-2">
-              Anggaran Modal (Rp)
+              Anggaran Sewa (Rp)
             </label>
             <input
               type="number"

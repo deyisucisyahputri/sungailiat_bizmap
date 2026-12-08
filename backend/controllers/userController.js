@@ -22,7 +22,7 @@ export async function createUser(req, res, next) {
   try {
     const fullName = String(req.body.full_name).trim();
     const phoneNumber = String(req.body.phone_number).trim();
-    const role = assertEnum(String(req.body.role || 'INVESTOR').toUpperCase(), ENUMS.USER_ROLES, 'role');
+    const role = assertEnum(String(req.body.role || 'PELAKU_USAHA').toUpperCase(), ENUMS.USER_ROLES, 'role');
     const username = String(req.body.username || '').trim().toLowerCase();
     const password = String(req.body.password || '');
 
@@ -44,7 +44,7 @@ export async function createUser(req, res, next) {
       );
     }
 
-    if (role === 'INVESTOR') {
+    if (role === 'PELAKU_USAHA') {
       await connection.execute(
         'INSERT INTO investors (user_id, budget, preferred_sector) VALUES (?, ?, ?)',
         [newUserId, Number(req.body.budget || 0), String(req.body.preferred_sector || 'Kuliner').trim()]
@@ -87,7 +87,7 @@ export async function updateUser(req, res, next) {
       [fullName, phoneNumber, role, userId]
     );
 
-    if (role === 'INVESTOR') {
+    if (role === 'PELAKU_USAHA') {
       const investorRows = await query('SELECT investor_id FROM investors WHERE user_id = ? LIMIT 1', [
         userId,
       ]);
@@ -97,6 +97,8 @@ export async function updateUser(req, res, next) {
           [userId, 'Kuliner']
         );
       }
+    } else if (role !== 'INVESTOR') {
+      await query('UPDATE business_spots SET owner_user_id = NULL WHERE owner_user_id = ?', [userId]);
     }
 
     const username = req.body.username ? String(req.body.username).trim().toLowerCase() : '';

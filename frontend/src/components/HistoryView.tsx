@@ -58,7 +58,7 @@ export function HistoryView({ zones, refreshKey = 0 }: HistoryViewProps) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari kode titik, nama zona, investor, atau analis..."
+            placeholder="Cari kode titik, nama zona, pelaku usaha, atau analis..."
             className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-4 text-base text-slate-900 focus:border-sky-500 focus:outline-none"
           />
         </div>
@@ -107,7 +107,7 @@ export function HistoryView({ zones, refreshKey = 0 }: HistoryViewProps) {
                 <th className="px-4 py-3.5 font-semibold whitespace-nowrap">ID Sesi</th>
                 <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Kode Titik</th>
                 <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Zona Bisnis</th>
-                <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Investor</th>
+                <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Pelaku Usaha</th>
                 <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Analis Penilai</th>
                 <th className="px-4 py-3.5 font-semibold whitespace-nowrap">Tanggal Evaluasi</th>
                 <th className="px-4 py-3.5 font-semibold text-right whitespace-nowrap">Skor</th>

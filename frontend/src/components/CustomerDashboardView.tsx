@@ -30,6 +30,8 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
   const [applications, setApplications] = useState<RentalApplication[]>([]);
   const [bills, setBills] = useState<RentalBill[]>([]);
   const [references, setReferences] = useState<Record<number, string>>({});
+  const [paymentProofs, setPaymentProofs] = useState<Record<number, File | undefined>>({});
+  const [durations, setDurations] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
       setApplications(rentalApplications);
       setBills(rentalBills);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat dasbor pelanggan');
+      setError(err instanceof Error ? err.message : 'Gagal memuat dasbor Pelaku Usaha');
     } finally {
       setLoading(false);
     }
@@ -91,9 +93,9 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
     setError(null);
     setMessage(null);
     try {
-      await api.rentals.apply(spotId);
+      await api.rentals.apply(spotId, durations[spotId] || 1);
       await loadDashboard();
-      setMessage('Pengajuan sewa berhasil dikirim dan menunggu peninjauan Admin.');
+      setMessage('Pengajuan sewa berhasil dikirim dan menunggu peninjauan pemilik tempat.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim pengajuan sewa');
     } finally {
@@ -103,18 +105,30 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
 
   const submitPayment = async (billId: number) => {
     const reference = references[billId]?.trim();
-    if (!reference) {
-      setError('Masukkan nomor referensi pembayaran terlebih dahulu.');
+    const proof = paymentProofs[billId];
+    if (!reference || !proof) {
+      setError('Masukkan nomor referensi dan lampirkan bukti pembayaran.');
+      return;
+    }
+    if (proof.size > 3_000_000) {
+      setError('Ukuran bukti pembayaran maksimal 3 MB.');
       return;
     }
     setBusyKey(`bill-${billId}`);
     setError(null);
     setMessage(null);
     try {
-      await api.rentals.submitPayment(billId, reference);
+      const proofDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('Bukti pembayaran gagal dibaca.'));
+        reader.readAsDataURL(proof);
+      });
+      await api.rentals.submitPayment(billId, reference, proofDataUrl);
       await loadDashboard();
-      setMessage('Referensi pembayaran dikirim untuk diverifikasi Admin.');
+      setMessage('Bukti pembayaran dikirim untuk diverifikasi Admin.');
       setReferences((current) => ({ ...current, [billId]: '' }));
+      setPaymentProofs((current) => ({ ...current, [billId]: undefined }));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal mengirim pembayaran');
     } finally {
@@ -125,7 +139,7 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44]">Dasbor Pelanggan</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44]">Dasbor Pelaku Usaha</h1>
         <p className="mt-1 text-base text-slate-600">
           Kelola kios favorit, pengajuan sewa, tagihan, dan riwayat sewa Anda.
         </p>
@@ -199,9 +213,30 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
                 <p className="font-mono font-bold text-[#0A1F44]">{spot.spot_code}</p>
                 <p className="mt-1 font-semibold text-slate-900">{kiosk.unit_type}</p>
                 <p className="text-sm text-slate-600">{spot.zone_name} · {spot.commercial_type}</p>
+                <p className="mt-1 text-xs text-slate-500">{spot.address}</p>
                 <p className="mt-2 text-sm font-semibold text-[#0A1F44]">
                   {formatRupiah(kiosk.monthly_price)}/bulan
                 </p>
+                {spot.owner_name && (
+                  <p className="mt-1 text-sm text-slate-600">
+                    Pemilik: {spot.owner_name}{spot.owner_phone ? ` · ${spot.owner_phone}` : ''}
+                  </p>
+                )}
+                <label className="mt-3 block text-xs font-semibold text-slate-600">
+                  Durasi sewa
+                  <select
+                    value={durations[spot.spot_id] || 1}
+                    onChange={(event) =>
+                      setDurations((current) => ({ ...current, [spot.spot_id]: Number(event.target.value) }))
+                    }
+                    className="mt-1 h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm"
+                  >
+                    <option value={1}>1 bulan</option>
+                    <option value={3}>3 bulan</option>
+                    <option value={6}>6 bulan</option>
+                    <option value={12}>12 bulan</option>
+                  </select>
+                </label>
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
@@ -256,6 +291,7 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-slate-600">{application.zone_name}</p>
+                  <p className="mt-1 text-sm text-slate-600">Durasi: {application.duration_months} bulan</p>
                   <p className="mt-1 text-xs text-slate-500">
                     Diajukan {formatDateId(application.requested_at)}
                   </p>
@@ -282,7 +318,7 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
                   <p className="mt-1 font-mono font-bold text-slate-900">{formatRupiah(bill.amount)}</p>
                   <p className="text-xs text-slate-500">Jatuh tempo {formatDateId(bill.due_date)}</p>
                   {['UNPAID', 'REJECTED'].includes(bill.status) && (
-                    <div className="mt-3 flex gap-2">
+                    <div className="mt-3 space-y-2">
                       <input
                         type="text"
                         value={references[bill.bill_id] || ''}
@@ -294,15 +330,28 @@ export function CustomerDashboardView({ spots, onFocusOnMap }: CustomerDashboard
                         }
                         maxLength={100}
                         placeholder="Nomor referensi pembayaran"
-                        className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 px-3 text-sm"
+                        className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"
                       />
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,application/pdf"
+                        onChange={(event) =>
+                          setPaymentProofs((current) => ({
+                            ...current,
+                            [bill.bill_id]: event.target.files?.[0],
+                          }))
+                        }
+                        className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold"
+                        aria-label="Bukti pembayaran PNG, JPG, atau PDF"
+                      />
+                      <p className="text-xs text-slate-500">PNG, JPG, atau PDF; maksimal 3 MB.</p>
                       <button
                         type="button"
                         disabled={busyKey === `bill-${bill.bill_id}`}
                         onClick={() => submitPayment(bill.bill_id)}
                         className="h-10 rounded-md bg-sky-700 px-3 text-sm font-semibold text-white disabled:opacity-60"
                       >
-                        Kirim
+                        Kirim bukti
                       </button>
                     </div>
                   )}

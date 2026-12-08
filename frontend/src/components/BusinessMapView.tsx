@@ -407,7 +407,7 @@ export function BusinessMapView({
                                 className="flex-1 rounded-lg bg-[#0A1F44] px-3 py-2 text-xs font-semibold text-white hover:bg-[#132f63] cursor-pointer"
                               >
                                 {isAuthenticated
-                                  ? user?.role === 'INVESTOR'
+                                  ? user?.role === 'PELAKU_USAHA'
                                     ? 'Ajukan Evaluasi'
                                     : 'Lihat Detail'
                                   : 'Daftar untuk Melihat Detail'}

@@ -58,19 +58,19 @@ router.post(
       .isLength({ min: 6, max: 100 })
       .withMessage('Kata sandi minimal 6 karakter'),
     body('role')
-      .isIn(['PELANGGAN', 'INVESTOR'])
-      .withMessage('Pendaftaran hanya tersedia untuk Pelanggan atau Investor'),
+      .isIn(['PELAKU_USAHA', 'INVESTOR'])
+      .withMessage('Pendaftaran hanya tersedia untuk Pelaku Usaha atau Pemilik Tempat'),
     body('budget')
-      .if((value, { req }) => req.body.role === 'INVESTOR')
+      .if((value, { req }) => req.body.role === 'PELAKU_USAHA')
       .notEmpty()
-      .withMessage('Anggaran wajib diisi untuk akun Investor')
+      .withMessage('Anggaran wajib diisi untuk akun Pelaku Usaha')
       .isFloat({ min: 0 })
       .withMessage('Anggaran harus berupa angka positif'),
     body('preferred_sector')
-      .if((value, { req }) => req.body.role === 'INVESTOR')
+      .if((value, { req }) => req.body.role === 'PELAKU_USAHA')
       .trim()
       .notEmpty()
-      .withMessage('Sektor pilihan wajib diisi untuk akun Investor')
+      .withMessage('Sektor yang diminati wajib diisi untuk akun Pelaku Usaha')
       .isLength({ min: 2, max: 50 })
       .withMessage('Sektor pilihan tidak valid'),
     handleValidationErrors,

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import type { User } from '../types';
+import type { User, UserRole } from '../types';
 import { COMMERCIAL_TYPES } from '../utils/formatters';
 
 interface AuthViewProps {
@@ -27,20 +27,31 @@ const DEMO_ACCOUNTS = [
     full_name: 'Deyi Suci Syahputri',
     username: 'deyi_investor',
     phone_number: '081234567890',
-    role: 'Pelaku Usaha',
-    desc: 'Rekomendasi, perbandingan lokasi & evaluasi kelayakan',
+    roleValue: 'INVESTOR' as UserRole,
+    role: 'Pemilik Tempat (Investor)',
+    desc: 'Kelola tempat milik sendiri dan tinjau pengajuan sewa',
   },
   {
-    full_name: 'Pelanggan Demo',
-    username: 'pelanggan_demo',
+    full_name: 'Pelaku Usaha Demo',
+    username: 'pelaku_usaha_demo',
     phone_number: '081234567891',
-    role: 'Pelanggan',
-    desc: 'Favorit kios, pengajuan sewa, tagihan & riwayat sewa',
+    roleValue: 'PELAKU_USAHA' as UserRole,
+    role: 'Pelaku Usaha',
+    desc: 'Jelajah tempat, evaluasi kelayakan, sewa & tagihan',
+  },
+  {
+    full_name: 'Rendra Pratama',
+    username: 'rendra_usaha',
+    phone_number: '081345678901',
+    roleValue: 'PELAKU_USAHA' as UserRole,
+    role: 'Pelaku Usaha',
+    desc: 'Profil UMKM, evaluasi lokasi & pengajuan sewa',
   },
   {
     full_name: 'Budi Analyst',
     username: 'budi_analyst',
     phone_number: '082198765432',
+    roleValue: 'ANALYST' as UserRole,
     role: 'Analis',
     desc: 'Peninjauan sesi PENDING & penilaian skor',
   },
@@ -48,6 +59,7 @@ const DEMO_ACCOUNTS = [
     full_name: 'Administrator Sungailiat',
     username: 'admin_sungailiat',
     phone_number: '081122334455',
+    roleValue: 'ADMIN' as UserRole,
     role: 'Admin',
     desc: 'Kelola data dan verifikasi pembayaran',
   },
@@ -55,6 +67,7 @@ const DEMO_ACCOUNTS = [
     full_name: 'Petugas Tata Kota Sungailiat',
     username: 'tata_kota_sungailiat',
     phone_number: '081122334456',
+    roleValue: 'TATA_KOTA' as UserRole,
     role: 'Tata Kota',
     desc: 'Pantau zonasi, okupansi dan kepadatan tanpa akses pembayaran',
   },
@@ -72,10 +85,11 @@ export function AuthView({
   const [username, setUsername] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
+  const [loginRole, setLoginRole] = useState<UserRole>('PELAKU_USAHA');
   const [showPassword, setShowPassword] = useState(false);
   const [budget, setBudget] = useState('250000000');
   const [preferredSector, setPreferredSector] = useState('Kuliner');
-  const [registrationRole, setRegistrationRole] = useState<'PELANGGAN' | 'INVESTOR'>('PELANGGAN');
+  const [registrationRole, setRegistrationRole] = useState<'PELAKU_USAHA' | 'INVESTOR'>('PELAKU_USAHA');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,7 +98,7 @@ export function AuthView({
     setError(null);
     setLoading(true);
     try {
-      const user = await login(username.trim(), phoneNumber.trim(), password);
+      const user = await login(username.trim(), phoneNumber.trim(), password, loginRole);
       onSuccess(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal masuk ke sistem');
@@ -104,7 +118,7 @@ export function AuthView({
         phone_number: phoneNumber.trim(),
         password,
         role: registrationRole,
-        ...(registrationRole === 'INVESTOR'
+        ...(registrationRole === 'PELAKU_USAHA'
           ? {
               budget: Number(budget),
               preferred_sector: preferredSector,
@@ -124,6 +138,7 @@ export function AuthView({
     setUsername(acc.username);
     setPhoneNumber(acc.phone_number);
     setPassword('bizmap2026');
+    setLoginRole(acc.roleValue);
     setError(null);
   };
 
@@ -141,7 +156,7 @@ export function AuthView({
             </div>
             <p className="text-base leading-relaxed text-slate-200">
               Platform informasi geospasial Kota Sungailiat untuk memetakan zona komersial,
-              menganalisis jarak lokasi potensial, dan menilai kelayakan investasi usaha.
+              menganalisis jarak lokasi potensial, dan menilai kelayakan lokasi usaha.
             </p>
             <div className="mt-6 rounded-lg border border-sky-400/30 bg-sky-950/50 p-4 text-sm text-sky-100">
               <div className="flex items-start gap-2.5">
@@ -246,6 +261,25 @@ export function AuthView({
               </div>
 
               <div>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Masuk sebagai
+                </label>
+                <select
+                  value={loginRole}
+                  onChange={(e) => setLoginRole(e.target.value as UserRole)}
+                  className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                >
+                  <option value="PELAKU_USAHA">Pelaku Usaha</option>
+                  <option value="INVESTOR">Pemilik Tempat (Investor)</option>
+                  <option value="ANALYST">Analis</option>
+                  <option value="ADMIN">Admin</option>
+                  <option value="TATA_KOTA">Tata Kota</option>
+                </select>
+                <p className="mt-1 text-xs text-slate-500">
+                  Pilih peran yang terdaftar pada akun Anda.
+                </p>
+              </div>
+              <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Username
                 </label>
@@ -333,8 +367,8 @@ export function AuthView({
                 </legend>
                 <div className="grid grid-cols-2 gap-3">
                   {([
-                    ['PELANGGAN', 'Pelanggan'],
-                    ['INVESTOR', 'Pelaku Usaha'],
+                    ['PELAKU_USAHA', 'Pelaku Usaha'],
+                    ['INVESTOR', 'Pemilik Tempat (Investor)'],
                   ] as const).map(([role, label]) => (
                     <button
                       key={role}
@@ -425,11 +459,11 @@ export function AuthView({
                 </div>
               </div>
 
-              {registrationRole === 'INVESTOR' && (
+              {registrationRole === 'PELAKU_USAHA' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Sektor Bisnis Pilihan
+                      Sektor yang Diminati
                     </label>
                     <select
                       value={preferredSector}
@@ -446,7 +480,7 @@ export function AuthView({
 
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                      Anggaran Investasi (Rp)
+                      Anggaran Sewa (Rp)
                     </label>
                     <input
                       type="number"
@@ -469,7 +503,7 @@ export function AuthView({
                 <UserPlus className="h-5 w-5" />
                 {loading
                   ? 'Mendaftarkan...'
-                  : `Daftar Sebagai ${registrationRole === 'PELANGGAN' ? 'Pelanggan' : 'Pelaku Usaha'}`}
+                  : `Daftar Sebagai ${registrationRole === 'PELAKU_USAHA' ? 'Pelaku Usaha' : 'Pemilik Tempat (Investor)'}`}
               </button>
             </form>
           )}

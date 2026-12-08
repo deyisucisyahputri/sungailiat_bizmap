@@ -87,6 +87,8 @@ export function getSpotStatusLabel(status: SpotStatus): string {
       return 'Terisi';
     case 'RESERVED':
       return 'Dipesan';
+    case 'INACTIVE':
+      return 'Nonaktif';
     default:
       return status;
   }
@@ -108,9 +110,9 @@ export function getSessionStatusLabel(status: SessionStatus): string {
 export function getRoleLabel(role: UserRole): string {
   switch (role) {
     case 'INVESTOR':
+      return 'Pemilik Tempat (Investor)';
+    case 'PELAKU_USAHA':
       return 'Pelaku Usaha';
-    case 'PELANGGAN':
-      return 'Pelanggan';
     case 'ANALYST':
       return 'Analis';
     case 'ADMIN':
@@ -123,7 +125,7 @@ export function getRoleLabel(role: UserRole): string {
 }
 
 export function canViewKioskDetails(role?: UserRole): boolean {
-  return role === 'PELANGGAN' || role === 'INVESTOR' || role === 'ADMIN';
+  return role === 'PELAKU_USAHA' || role === 'ADMIN';
 }
 
 export function getScoreCategory(score: number): 'Sangat Layak' | 'Layak' | 'Kurang Layak' {

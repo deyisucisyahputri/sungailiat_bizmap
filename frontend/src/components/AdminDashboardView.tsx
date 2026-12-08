@@ -126,8 +126,9 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
       if (zn.length > 0 && !zn.some((z) => z.zone_id === spotZoneId)) {
         setSpotZoneId(zn[0].zone_id);
       }
-      if (us.length > 0 && !us.some((u) => u.user_id === investorUserId)) {
-        setInvestorUserId(us[0].user_id);
+      const businessUsers = us.filter((u) => u.role === 'PELAKU_USAHA');
+      if (businessUsers.length > 0 && !businessUsers.some((u) => u.user_id === investorUserId)) {
+        setInvestorUserId(businessUsers[0].user_id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat data dasbor admin');
@@ -297,26 +298,26 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
           preferred_sector: investorSector,
         });
         setEditingInvestorId(null);
-        await notifySuccess('Profil investor berhasil diperbarui.');
+        await notifySuccess('Profil Pelaku Usaha berhasil diperbarui.');
       } else {
         await api.investors.saveProfile({
           user_id: Number(investorUserId),
           budget: Number(investorBudget),
           preferred_sector: investorSector,
         });
-        await notifySuccess('Profil investor berhasil disimpan.');
+        await notifySuccess('Profil Pelaku Usaha berhasil disimpan.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan profil investor');
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan profil Pelaku Usaha');
     }
   };
 
   const handleDeleteInvestor = async (investorId: number) => {
     try {
       await api.investors.delete(investorId);
-      await notifySuccess('Data investor berhasil dihapus.');
+      await notifySuccess('Profil Pelaku Usaha berhasil dihapus.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus investor');
+      setError(err instanceof Error ? err.message : 'Gagal menghapus profil Pelaku Usaha');
     }
   };
 
@@ -374,7 +375,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
             { id: 'zones', label: 'Zona', icon: Building2 },
             { id: 'spots', label: 'Titik', icon: MapPin },
             { id: 'users', label: 'Pengguna', icon: Users },
-            { id: 'investors', label: 'Investor', icon: Wallet },
+            { id: 'investors', label: 'Profil Pelaku Usaha', icon: Wallet },
             { id: 'sessions', label: 'Sesi', icon: ClipboardList },
             { id: 'rentals', label: 'Sewa & Pembayaran', icon: Wallet },
           ].map((tab) => {
@@ -448,7 +449,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
-                  <p className="text-sm font-medium text-slate-600">Investor Terdaftar</p>
+                  <p className="text-sm font-medium text-slate-600">Pelaku Usaha Terdaftar</p>
                   <p className="mt-2 text-3xl font-bold font-mono tabular-nums text-[#0A1F44]">
                     {stats.totals.investors}
                   </p>
@@ -833,6 +834,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                   <option value="AVAILABLE">Tersedia (AVAILABLE)</option>
                   <option value="RESERVED">Dipesan (RESERVED)</option>
                   <option value="OCCUPIED">Terisi (OCCUPIED)</option>
+                  <option value="INACTIVE">Nonaktif (INACTIVE)</option>
                 </select>
               </div>
             </div>
@@ -1027,8 +1029,8 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                 onChange={(e) => setUserRole(e.target.value as UserRole)}
                 className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base"
               >
-                <option value="PELANGGAN">Pelanggan</option>
-                <option value="INVESTOR">Pelaku Usaha</option>
+                <option value="PELAKU_USAHA">Pelaku Usaha</option>
+                <option value="INVESTOR">Pemilik Tempat (Investor)</option>
                 <option value="ANALYST">Analis</option>
                 <option value="ADMIN">Admin</option>
                 <option value="TATA_KOTA">Tata Kota</option>
@@ -1073,7 +1075,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {users.map((u) => (
+                  {users.filter((u) => u.role === 'PELAKU_USAHA').map((u) => (
                     <tr key={u.user_id} className="hover:bg-slate-50">
                       <td className="px-4 py-3 font-mono tabular-nums text-slate-600">
                         #{u.user_id}
@@ -1130,7 +1132,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
         </div>
       )}
 
-      {/* === TAB 5: KELOLA INVESTOR === */}
+      {/* === TAB 5: KELOLA PROFIL PELAKU USAHA === */}
       {subTab === 'investors' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
           <form
@@ -1138,7 +1140,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
             className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-6 space-y-4"
           >
             <h2 className="text-lg font-bold text-[#0A1F44]">
-              {editingInvestorId ? `Ubah Investor #${editingInvestorId}` : 'Tambah / Atur Investor'}
+              {editingInvestorId ? `Ubah Profil Pelaku Usaha #${editingInvestorId}` : 'Tambah / Atur Profil Pelaku Usaha'}
             </h2>
             {!editingInvestorId && (
               <div>
@@ -1160,7 +1162,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
             )}
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                Anggaran Investasi (Rp)
+                Anggaran Sewa (Rp)
               </label>
               <input
                 type="number"
@@ -1193,7 +1195,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                 type="submit"
                 className="flex-1 h-11 rounded-lg bg-[#0A1F44] text-base font-semibold text-white hover:bg-[#132f63] cursor-pointer"
               >
-                Simpan Investor
+                Simpan Profil Pelaku Usaha
               </button>
               {editingInvestorId && (
                 <button
@@ -1213,7 +1215,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
                     <th className="px-4 py-3 font-semibold">ID</th>
-                    <th className="px-4 py-3 font-semibold">Nama Investor</th>
+                    <th className="px-4 py-3 font-semibold">Nama Pelaku Usaha</th>
                     <th className="px-4 py-3 font-semibold">Telepon</th>
                     <th className="px-4 py-3 font-semibold">Sektor</th>
                     <th className="px-4 py-3 text-right font-semibold">Anggaran</th>
@@ -1331,7 +1333,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                     <th className="px-4 py-3 font-semibold">ID</th>
                     <th className="px-4 py-3 font-semibold">Titik</th>
                     <th className="px-4 py-3 font-semibold">Zona</th>
-                    <th className="px-4 py-3 font-semibold">Investor</th>
+                    <th className="px-4 py-3 font-semibold">Pelaku Usaha</th>
                     <th className="px-4 py-3 font-semibold">Tanggal</th>
                     <th className="px-4 py-3 text-right font-semibold">Skor</th>
                     <th className="px-4 py-3 font-semibold">Status</th>

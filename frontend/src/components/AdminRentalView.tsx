@@ -1,5 +1,5 @@
 import { CircleDollarSign, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import type { RentalApplication, RentalBill, RentalRevenueSummary } from '../types';
 import { formatDateId, formatRupiah } from '../utils/formatters';
@@ -12,6 +12,12 @@ export function AdminRentalView() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [proofUrls, setProofUrls] = useState<Record<number, string>>({});
+  const proofUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => () => {
+    proofUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -61,6 +67,21 @@ export function AdminRentalView() {
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memverifikasi pembayaran');
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const loadPaymentProof = async (billId: number) => {
+    setBusyKey(`proof-${billId}`);
+    setError(null);
+    try {
+      const blob = await api.rentals.paymentProof(billId);
+      const url = URL.createObjectURL(blob);
+      proofUrlsRef.current.push(url);
+      setProofUrls((current) => ({ ...current, [billId]: url }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membuka bukti pembayaran');
     } finally {
       setBusyKey(null);
     }
@@ -123,7 +144,7 @@ export function AdminRentalView() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th className="py-2 pr-4">Pelanggan</th>
+                  <th className="py-2 pr-4">Pelaku Usaha</th>
                   <th className="py-2 pr-4">Kios / Zona</th>
                   <th className="py-2 pr-4">Tanggal</th>
                   <th className="py-2 pr-4">Status</th>
@@ -194,6 +215,25 @@ export function AdminRentalView() {
                     <p className="text-sm text-slate-600">
                       {formatRupiah(bill.amount)} · Ref: {bill.payment_reference || '-'}
                     </p>
+                    {proofUrls[bill.bill_id] ? (
+                      <a
+                        href={proofUrls[bill.bill_id]}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-2 inline-block text-sm font-semibold text-sky-700 underline"
+                      >
+                        Buka bukti pembayaran
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyKey === `proof-${bill.bill_id}`}
+                        onClick={() => loadPaymentProof(bill.bill_id)}
+                        className="mt-2 text-sm font-semibold text-sky-700 underline disabled:opacity-60"
+                      >
+                        {busyKey === `proof-${bill.bill_id}` ? 'Memuat bukti...' : 'Muat bukti pembayaran'}
+                      </button>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <button

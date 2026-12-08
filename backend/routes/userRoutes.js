@@ -32,7 +32,7 @@ router.post(
       .isLength({ min: 6 })
       .withMessage('Kata sandi minimal 6 karakter'),
     body('role')
-      .isIn(['PELANGGAN', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
+      .isIn(['PELAKU_USAHA', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
       .withMessage('Peran pengguna tidak valid'),
     handleValidationErrors,
   ],
@@ -60,7 +60,7 @@ router.put(
       .isLength({ min: 6 })
       .withMessage('Kata sandi minimal 6 karakter'),
     body('role')
-      .isIn(['PELANGGAN', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
+      .isIn(['PELAKU_USAHA', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
       .withMessage('Peran pengguna tidak valid'),
     handleValidationErrors,
   ],

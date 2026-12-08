@@ -49,11 +49,19 @@ export function HomeView({
   }, [spots, user?.role]);
 
   const rolePrimaryAction = useMemo(() => {
-    if (user?.role === 'PELANGGAN') {
+    if (user?.role === 'PELAKU_USAHA') {
       return {
-        tab: 'customer' as PageTab,
-        label: 'Dasbor Pelanggan',
+        tab: 'business' as PageTab,
+        label: 'Dasbor Pelaku Usaha',
         desc: 'Kelola kios favorit, pengajuan sewa, tagihan, dan riwayat sewa Anda.',
+        icon: Store,
+      };
+    }
+    if (user?.role === 'INVESTOR') {
+      return {
+        tab: 'investor' as PageTab,
+        label: 'Dasbor Pemilik Tempat (Investor)',
+        desc: 'Kelola tempat milik Anda, tinjau pengajuan sewa, dan pantau pendapatan.',
         icon: Store,
       };
     }

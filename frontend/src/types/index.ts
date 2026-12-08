@@ -1,5 +1,7 @@
-export type UserRole = 'PELANGGAN' | 'INVESTOR' | 'ANALYST' | 'ADMIN' | 'TATA_KOTA';
-export type SpotStatus = 'AVAILABLE' | 'OCCUPIED' | 'RESERVED';
+export type UserRole = 'PELAKU_USAHA' | 'INVESTOR' | 'ANALYST' | 'ADMIN' | 'TATA_KOTA';
+export type SpotStatus = 'AVAILABLE' | 'OCCUPIED' | 'RESERVED' | 'INACTIVE';
+export type SubscriptionBillingPeriod = 'MONTHLY' | 'YEARLY';
+export type SubscriptionPaymentMethod = 'DEBIT' | 'CREDIT' | 'QRIS';
 export type SessionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export interface User {
@@ -75,6 +77,11 @@ export interface BusinessSpot {
   spot_id: number;
   zone_id: number;
   spot_code: string;
+  name?: string;
+  address?: string;
+  price?: number;
+  size?: number | null;
+  description?: string | null;
   status: SpotStatus;
   location: LatLngPoint;
   zone_name?: string;
@@ -90,6 +97,14 @@ export interface BusinessSpot {
   distance_meters?: number;
   nearby_spots_1km?: number;
   suggested_feasibility?: FeasibilityResult;
+}
+
+export interface OwnedBusinessSpot extends BusinessSpot {
+  spot_status: SpotStatus;
+  rental_applications: number;
+  pending_reviews: number;
+  active_rentals: number;
+  paid_revenue: number;
 }
 
 export interface BusinessSession {
@@ -142,6 +157,7 @@ export interface RentalApplication {
   application_id: number;
   user_id: number;
   spot_id: number;
+  duration_months: number;
   application_status: RentalApplicationStatus;
   requested_at: string;
   reviewed_at?: string | null;
@@ -166,6 +182,7 @@ export interface RentalBill {
   due_date: string;
   status: RentalBillStatus;
   payment_reference?: string | null;
+  payment_proof_name?: string | null;
   payment_submitted_at?: string | null;
   paid_at?: string | null;
   created_at: string;
@@ -179,6 +196,25 @@ export interface RentalBill {
 export interface RentalRevenueSummary {
   paid_bills: number;
   total_revenue: number;
+}
+
+export interface ApplicationFeeSettings {
+  monthly_amount: number;
+  yearly_amount: number;
+  updated_at?: string;
+}
+
+export interface ApplicationSubscription {
+  subscription_id: number;
+  billing_period: SubscriptionBillingPeriod;
+  amount: number;
+  order_id: string;
+  payment_method: SubscriptionPaymentMethod;
+  status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'FAILED';
+  redirect_url?: string | null;
+  starts_at?: string | null;
+  ends_at?: string | null;
+  created_at: string;
 }
 
 export interface DashboardStats {

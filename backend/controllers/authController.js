@@ -49,7 +49,7 @@ export async function login(req, res, next) {
     };
 
     const investorRows =
-      user.role === 'INVESTOR'
+      user.role === 'PELAKU_USAHA'
         ? await query(
             'SELECT investor_id, user_id, budget, preferred_sector FROM investors WHERE user_id = ? LIMIT 1',
             [user.user_id]
@@ -80,12 +80,12 @@ export async function register(req, res, next) {
     const phoneNumber = String(req.body.phone_number || '').trim();
     const password = String(req.body.password || '');
     const role = String(req.body.role || '').trim().toUpperCase();
-    if (!['PELANGGAN', 'INVESTOR'].includes(role)) {
-      return sendError(res, 'Pendaftaran hanya tersedia untuk Pelanggan atau Investor.', 400);
+    if (!['PELAKU_USAHA', 'INVESTOR'].includes(role)) {
+      return sendError(res, 'Pendaftaran hanya tersedia untuk Pelaku Usaha atau Pemilik Tempat.', 400);
     }
-    const budget = role === 'INVESTOR' ? Number(req.body.budget) : null;
+    const budget = role === 'PELAKU_USAHA' ? Number(req.body.budget) : null;
     const preferredSector =
-      role === 'INVESTOR' ? String(req.body.preferred_sector || '').trim() : null;
+      role === 'PELAKU_USAHA' ? String(req.body.preferred_sector || '').trim() : null;
     const passwordHash = hashPassword(password);
 
     connection = await pool.getConnection();
@@ -123,7 +123,7 @@ export async function register(req, res, next) {
       [newUserId, username, passwordHash]
     );
 
-    if (role === 'INVESTOR') {
+    if (role === 'PELAKU_USAHA') {
       await connection.execute(
         'INSERT INTO investors (user_id, budget, preferred_sector) VALUES (?, ?, ?)',
         [newUserId, budget, preferredSector]
@@ -137,7 +137,7 @@ export async function register(req, res, next) {
        WHERE u.user_id = ?`,
       [newUserId]
     );
-    const [investorRows] = role === 'INVESTOR'
+    const [investorRows] = role === 'PELAKU_USAHA'
       ? await connection.execute(
           'SELECT investor_id, user_id, budget, preferred_sector FROM investors WHERE user_id = ?',
           [newUserId]
@@ -156,7 +156,7 @@ export async function register(req, res, next) {
         user: userRow,
         investor: investor || null,
       },
-      role === 'INVESTOR' ? 'Pendaftaran investor berhasil' : 'Pendaftaran pelanggan berhasil',
+      role === 'PELAKU_USAHA' ? 'Pendaftaran Pelaku Usaha berhasil' : 'Pendaftaran Pemilik Tempat berhasil',
       201
     );
   } catch (err) {
@@ -193,7 +193,7 @@ export async function getMe(req, res, next) {
     }
 
     const investorRows =
-      rows[0].role === 'INVESTOR'
+      rows[0].role === 'PELAKU_USAHA'
         ? await query(
             'SELECT investor_id, user_id, budget, preferred_sector FROM investors WHERE user_id = ? LIMIT 1',
             [req.user.user_id]

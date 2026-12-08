@@ -10,8 +10,8 @@ sungailiat-bizmap/
 │   ├── config/
 │   │   └── db.js                   # Pool mysql2 & helper WKT POINT/POLYGON SRID 4326
 │   ├── controllers/
-│   │   ├── authController.js       # Login (username + phone_number + password), Register INVESTOR, /me
-│   │   ├── investorController.js   # Manajemen profil investor & kepemilikan
+│   │   ├── authController.js       # Login, pendaftaran Pelaku Usaha/Pemilik Tempat, /me
+│   │   ├── investorController.js   # Profil preferensi Pelaku Usaha & kepemilikan tempat
 │   │   ├── sessionController.js    # Evaluasi kelayakan, rekomendasi, review analis
 │   │   ├── spotController.js       # CRUD titik, ST_Contains, ST_Distance_Sphere terdekat
 │   │   ├── statsController.js      # Metrik dasbor & data grafik Recharts
@@ -19,7 +19,8 @@ sungailiat-bizmap/
 │   │   └── zoneController.js       # CRUD zona bisnis dengan ST_AsGeoJSON
 │   ├── database/
 │   │   ├── schema.sql              # Skema tabel MySQL 8.4 (5 tabel inti + user_credentials)
-│   │   └── seed.sql                # Data awal 4 zona, 12 titik, 4 pengguna + kredensial scrypt, 2 investor, 4 sesi
+│   │   ├── seed.sql                # Data awal zona, tempat, pengguna, kredensial, dan sesi
+│   │   └── migration_owner_roles.sql # Migrasi peran, pemilik tempat, sewa, dan biaya aplikasi
 │   ├── middleware/
 │   │   ├── auth.js                 # Verifikasi JWT & otorisasi berbasis peran
 │   │   └── errorHandler.js         # Validasi input & global error handler
@@ -80,7 +81,11 @@ sungailiat-bizmap/
 1. Buka **Laragon** lalu klik **Start All** (pastikan layanan **MySQL 8.4** berjalan pada port `3306`).
 2. Buka **phpMyAdmin** (melalui tombol *Database* di Laragon atau `http://localhost/phpmyadmin`).
 3. Impor file `backend/database/schema.sql` terlebih dahulu (atau jalankan di tab **SQL**) untuk membuat database `db_bisnis_sungailiat` beserta indeks spasial `SRID 4326`.
-4. Impor file `backend/database/seed.sql` untuk mengisi data awal Kota Sungailiat (4 zona, 12 titik bisnis, 4 pengguna, 2 investor, 4 sesi evaluasi) serta verifikasi otomatis `ST_Contains(boundary, location) = 1`.
+4. Impor file `backend/database/seed.sql` untuk mengisi data awal, lalu jalankan
+   `backend/database/migration_owner_roles.sql` **sekali** pada database tersebut.
+   Migrasi memindahkan akun lama, menambah kolom kepemilikan tempat dan pembayaran,
+   serta membuat akun demo Tata Kota. Jangan mengedit atau mengimpor ulang dump SQL
+   asli untuk menerapkan perubahan peran.
 
 ---
 
@@ -144,9 +149,56 @@ Autentikasi menggunakan kombinasi **Username**, **Nomor Telepon**, dan **Kata Sa
 
 | Nama Lengkap | Username | Nomor Telepon | Kata Sandi Demo | Peran (`role`) | Hak Akses Utama |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Deyi Suci Syahputri** | `deyi_investor` | `081234567890` | `bizmap2026` | `INVESTOR` | Profil investor, rekomendasi, ajukan evaluasi kelayakan, riwayat pribadi |
-| **Budi Analyst** | `budi_analyst` | `082198765432` | `bizmap2026` | `ANALYST` | Meninjau sesi `PENDING`, menyesuaikan skor (0–100), setujui/tolak lokasi |
-| **Admin Tata Kota Sungailiat** | `admin_sungailiat` | `081122334455` | `bizmap2026` | `ADMIN` | Dasbor metrik & grafik, CRUD zona/titik/pengguna/investor/sesi |
+| **Deyi Suci Syahputri** | `deyi_investor` | `081234567890` | `bizmap2026` | `INVESTOR` | Pemilik tempat; mengelola tempatnya, tinjau sewa, lihat pendapatan tempat sendiri |
+| **Rendra Pratama** | `rendra_usaha` | `081345678901` | `bizmap2026` | `PELAKU_USAHA` | Cari/favorit tempat, ajukan evaluasi/sewa, bayar dan lihat riwayat sendiri |
+| **Pelaku Usaha Demo** | `pelaku_usaha_demo` | `081234567891` | `bizmap2026` | `PELAKU_USAHA` | Cari/favorit tempat, ajukan evaluasi/sewa, bayar dan lihat riwayat sendiri |
+| **Budi Analyst** | `budi_analyst` | `082198765432` | `bizmap2026` | `ANALYST` | Menilai antrean evaluasi, memberi skor/catatan, setujui/tolak |
+| **Admin Tata Kota Sungailiat** | `admin_sungailiat` | `081122334455` | `bizmap2026` | `ADMIN` | Kelola data, verifikasi pembayaran, tetapkan biaya aplikasi |
+| **Petugas Tata Kota Demo** | `tata_kota_demo` | `081122334456` | `bizmap2026` | `TATA_KOTA` | Dasbor zonasi, okupansi, kepadatan, peta dan laporan baca-saja |
+
+### Peran, migrasi, dan alur sewa
+
+- Pilihan peran pada halaman masuk hanya mencocokkan akun yang sudah ada; pendaftaran
+  publik hanya menerima **Pelaku Usaha** atau **Pemilik Tempat (Investor)**. Peran
+  Analyst, Admin, dan Tata Kota dibuat oleh Admin.
+- Tabel `investors` dipertahankan agar sesuai dengan skema proposal. Setelah migrasi,
+  tabel ini menyimpan profil preferensi **Pelaku Usaha** (`budget` dan
+  `preferred_sector`), bukan profil pemilik tempat.
+- Jalankan migrasi setelah `schema.sql` dan `seed.sql`. File schema/seed asli tidak
+  perlu diubah. Migrasi menautkan tempat seed ke akun demo Deyi sebagai pemilik.
+- Pengajuan sewa mensyaratkan evaluasi berstatus `APPROVED`. Investor pemilik
+  menyetujui pengajuan; tempat menjadi `RESERVED` sambil menunggu pembayaran. Setelah
+  Admin memverifikasi pembayaran, sewa aktif dan tempat `OCCUPIED`. Pengajuan dikunci
+  dalam transaksi database untuk mencegah penyewaan ganda.
+- Fee aplikasi bulanan/tahunan ditetapkan Admin. Investor memilih periode dan kanal
+  Debit/online banking, Kredit, atau QRIS; checkout/notifikasi memerlukan kredensial
+  Midtrans di environment backend. Jangan menaruh kunci gateway di frontend atau
+  mengirimkannya ke repositori.
+
+### Uji manual per peran
+
+1. **Pelaku Usaha** — masuk dengan `rendra_usaha`; jelajahi peta/tempat, favoritkan,
+   ajukan evaluasi, lihat hasilnya, lalu ajukan sewa. Setelah pemilik menyetujui,
+   unggah referensi dan bukti PNG/JPG/PDF maksimal 3 MB. Pastikan hanya tagihan dan
+   riwayat akun tersebut yang terlihat.
+2. **Penolakan akses Pelaku Usaha** — dengan token Pelaku Usaha, kirim `POST /api/spots`
+   atau `PUT /api/spots/:spot_id` dan endpoint CRUD zona. Backend harus menolak
+   permintaan dengan `403`, walau kontrol UI dilewati.
+3. **Investor** — masuk dengan `deyi_investor`; tambahkan tempat dengan titik di dalam
+   zona dan harga/ukuran, ubah atau nonaktifkan tempat miliknya. Pastikan tempat lain
+   tak dapat diubah, lalu tinjau pengajuan dan ringkasan tempatnya.
+4. **Analyst** — masuk dengan `budi_analyst`; beri skor/catatan pada evaluasi tertunda,
+   setujui/tolak, dan pastikan tidak dapat mengubah tempat atau meninjau pembayaran.
+5. **Admin** — masuk dengan `admin_sungailiat`; atur fee bulanan/tahunan, tinjau
+   pengajuan, buka bukti pembayaran, verifikasi/tolak, dan pastikan tempat berubah
+   menjadi `OCCUPIED` hanya setelah verifikasi berhasil.
+6. **Tata Kota** — masuk dengan `tata_kota_demo`; periksa zonasi, okupansi, kepadatan,
+   peta, dan laporan. Pastikan tidak ada data pembayaran dan permintaan mutasi
+   ditolak.
+
+Pengujian checkout Midtrans memerlukan kredensial gateway dan URL callback/notifikasi
+yang dapat dijangkau Midtrans. Tanpa itu, alur terkait gateway tidak dapat diuji
+end-to-end secara lokal.
 
 ---
 

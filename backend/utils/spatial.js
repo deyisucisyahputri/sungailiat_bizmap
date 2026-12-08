@@ -170,6 +170,17 @@ export function getKioskPricing(spotCode, commercialType) {
   );
 }
 
+export function getSuggestedMonthlyPrice(commercialType, size) {
+  const monthlyRatePerSquareMeter = {
+    Retail: 175000,
+    Kuliner: 195000,
+    Jasa: 160000,
+    Wisata: 165000,
+  };
+  const rate = monthlyRatePerSquareMeter[commercialType] || 170000;
+  return Math.round((rate * Number(size)) / 10000) * 10000;
+}
+
 /**
  * Memastikan hasil ST_AsGeoJSON(boundary, 15, 0) diparsing ke objek GeoJSON standar
  * dengan koordinat [lng, lat] yang konsisten.
@@ -200,10 +211,17 @@ export function parseGeoJsonPolygon(raw) {
  */
 export function formatSpotRow(row, includeKioskDetails = false) {
   const pricing = getKioskPricing(row.spot_code, row.commercial_type);
+  const monthlyPrice =
+    row.price === null || row.price === undefined ? pricing.monthly_price : Number(row.price);
   return {
     spot_id: row.spot_id,
     zone_id: row.zone_id,
     spot_code: row.spot_code,
+    name: row.name ?? pricing.unit_type,
+    address: row.address ?? null,
+    price: row.price === null || row.price === undefined ? pricing.monthly_price : Number(row.price),
+    size: row.size === null || row.size === undefined ? null : Number(row.size),
+    description: row.description ?? null,
     status: row.status,
     location: {
       lat: Number(row.lat),
@@ -214,13 +232,15 @@ export function formatSpotRow(row, includeKioskDetails = false) {
     target_market: row.target_market ?? undefined,
     ...(includeKioskDetails
       ? {
-          unit_type: pricing.unit_type,
-          dimensions: pricing.dimensions,
-          monthly_price: pricing.monthly_price,
-          yearly_price: pricing.yearly_price,
-          owner_name: pricing.owner_name,
-          owner_role: pricing.owner_role,
-          owner_phone: pricing.owner_phone,
+          unit_type: row.name || pricing.unit_type,
+          dimensions: row.size ? `${Number(row.size)} m²` : pricing.dimensions,
+          monthly_price: monthlyPrice,
+          yearly_price: row.price === null || row.price === undefined
+            ? pricing.yearly_price
+            : Number((monthlyPrice * 12).toFixed(2)),
+          owner_name: row.owner_name || 'Pemilik tempat',
+          owner_role: 'Pemilik Tempat (Investor)',
+          owner_phone: row.owner_phone || '',
         }
       : {}),
     distance_meters:

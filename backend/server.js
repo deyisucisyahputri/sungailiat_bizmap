@@ -9,6 +9,7 @@ import rentalRoutes from './routes/rentalRoutes.js';
 import sessionRoutes from './routes/sessionRoutes.js';
 import spotRoutes from './routes/spotRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
+import subscriptionRoutes from './routes/subscriptionRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import zoneRoutes from './routes/zoneRoutes.js';
 
@@ -29,12 +30,12 @@ app.use(
       }
       return callback(new Error('Origin tidak diizinkan oleh kebijakan CORS'));
     },
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -53,6 +54,7 @@ app.use('/api/rentals', rentalRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/sessions', sessionRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/subscriptions', subscriptionRoutes);
 
 app.use('/api/*', notFoundHandler);
 app.use(globalErrorHandler);

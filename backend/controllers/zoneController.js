@@ -82,6 +82,10 @@ export async function getZoneById(req, res, next) {
          s.spot_id,
          s.zone_id,
          s.spot_code,
+         s.name, s.address, s.price, s.size, s.description,
+         s.owner_user_id,
+         owner.full_name AS owner_name,
+         owner.phone_number AS owner_phone,
          s.status,
          ST_X(s.location) AS lat,
          ST_Y(s.location) AS lng,
@@ -90,6 +94,7 @@ export async function getZoneById(req, res, next) {
          z.target_market
        FROM business_spots s
        JOIN business_zones z ON z.zone_id = s.zone_id
+       LEFT JOIN users owner ON owner.user_id = s.owner_user_id
        WHERE s.zone_id = ?
        ORDER BY s.spot_id ASC`,
       [zoneId]
@@ -105,7 +110,9 @@ export async function getZoneById(req, res, next) {
       spots: spotRows.map((spot) =>
         formatSpotRow(
           spot,
-          ['PELANGGAN', 'INVESTOR', 'ADMIN'].includes(req.user?.role)
+          req.user?.role === 'PELAKU_USAHA' ||
+          req.user?.role === 'ADMIN' ||
+          (req.user?.role === 'INVESTOR' && spot.owner_user_id === req.user.user_id)
         )
       ),
     };
