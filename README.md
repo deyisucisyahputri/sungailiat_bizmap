@@ -82,7 +82,8 @@ sungailiat-bizmap/
 2. Buka **phpMyAdmin** (melalui tombol *Database* di Laragon atau `http://localhost/phpmyadmin`).
 3. Impor file `backend/database/schema.sql` terlebih dahulu (atau jalankan di tab **SQL**) untuk membuat database `db_bisnis_sungailiat` beserta indeks spasial `SRID 4326`.
 4. Impor file `backend/database/seed.sql` untuk mengisi data awal, lalu jalankan
-   `backend/database/migration_owner_roles.sql` **sekali** pada database tersebut.
+   `backend/database/migration_roles.sql` (membuat tabel sewa/favorit yang lama),
+   kemudian `backend/database/migration_owner_roles.sql` **sekali**.
    Migrasi memindahkan akun lama, menambah kolom kepemilikan tempat dan pembayaran,
    serta membuat akun demo Tata Kota. Jangan mengedit atau mengimpor ulang dump SQL
    asli untuk menerapkan perubahan peran.
@@ -164,8 +165,9 @@ Autentikasi menggunakan kombinasi **Username**, **Nomor Telepon**, dan **Kata Sa
 - Tabel `investors` dipertahankan agar sesuai dengan skema proposal. Setelah migrasi,
   tabel ini menyimpan profil preferensi **Pelaku Usaha** (`budget` dan
   `preferred_sector`), bukan profil pemilik tempat.
-- Jalankan migrasi setelah `schema.sql` dan `seed.sql`. File schema/seed asli tidak
-  perlu diubah. Migrasi menautkan tempat seed ke akun demo Deyi sebagai pemilik.
+- Jalankan kedua file migrasi setelah `schema.sql` dan `seed.sql`, berurutan seperti
+  di atas. File schema/seed asli tidak perlu diubah. Migrasi baru menautkan tempat
+  seed ke akun demo Deyi sebagai pemilik.
 - Pengajuan sewa mensyaratkan evaluasi berstatus `APPROVED`. Investor pemilik
   menyetujui pengajuan; tempat menjadi `RESERVED` sambil menunggu pembayaran. Setelah
   Admin memverifikasi pembayaran, sewa aktif dan tempat `OCCUPIED`. Pengajuan dikunci
@@ -173,7 +175,8 @@ Autentikasi menggunakan kombinasi **Username**, **Nomor Telepon**, dan **Kata Sa
 - Fee aplikasi bulanan/tahunan ditetapkan Admin. Investor memilih periode dan kanal
   Debit/online banking, Kredit, atau QRIS; checkout/notifikasi memerlukan kredensial
   Midtrans di environment backend. Jangan menaruh kunci gateway di frontend atau
-  mengirimkannya ke repositori.
+  mengirimkannya ke repositori. Nilai awal yang dimasukkan migrasi: **Rp300.000/bulan**
+  dan **Rp1.000.000/tahun**; Admin dapat mengubahnya dari menu Biaya Aplikasi.
 
 ### Uji manual per peran
 

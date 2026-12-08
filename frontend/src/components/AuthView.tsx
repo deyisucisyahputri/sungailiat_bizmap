@@ -64,8 +64,8 @@ const DEMO_ACCOUNTS = [
     desc: 'Kelola data dan verifikasi pembayaran',
   },
   {
-    full_name: 'Petugas Tata Kota Sungailiat',
-    username: 'tata_kota_sungailiat',
+    full_name: 'Petugas Tata Kota Demo',
+    username: 'tata_kota_demo',
     phone_number: '081122334456',
     roleValue: 'TATA_KOTA' as UserRole,
     role: 'Tata Kota',

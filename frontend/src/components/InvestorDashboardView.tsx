@@ -35,7 +35,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
   const [applications, setApplications] = useState<RentalApplication[]>([]);
   const [revenue, setRevenue] = useState<RentalRevenueSummary | null>(null);
   const [fees, setFees] = useState<ApplicationFeeSettings | null>(null);
-  const [subscriptions, setSubscriptions] = useState<ApplicationSubscription[]>([]);
+  const [subscriptions, setSubscriptions] = useState<ApplicationSubscription[] | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<number>(zones[0]?.zone_id || 0);
   const [pickedPoint, setPickedPoint] = useState<LatLngPoint | null>(null);
   const [suggestedPrice, setSuggestedPrice] = useState<number | null>(null);
@@ -68,6 +68,14 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
           api.subscriptions.fees(),
           api.subscriptions.mine(),
         ]);
+      const invalidLists = [
+        !Array.isArray(ownedSpots) && 'tempat milik Anda',
+        !Array.isArray(rentalApplications) && 'pengajuan sewa',
+        !Array.isArray(subscriptionRows) && 'langganan',
+      ].filter(Boolean);
+      if (invalidLists.length > 0) {
+        throw new Error(`Data ${invalidLists.join(', ')} dari server tidak valid. Muat ulang halaman atau hubungi Admin.`);
+      }
       setSpots(ownedSpots);
       setApplications(rentalApplications);
       setRevenue(revenueSummary);
@@ -119,7 +127,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
   }, [pickedPoint, size, priceEdited]);
 
   const activeSubscription = useMemo(
-    () => subscriptions.find((item) => item.status === 'ACTIVE'),
+    () => subscriptions?.find((item) => item.status === 'ACTIVE'),
     [subscriptions]
   );
   const feeAmount =
@@ -301,7 +309,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
         {feeAmount <= 0 && (
           <p className="mt-2 text-xs text-amber-700">Admin belum menetapkan biaya untuk periode ini.</p>
         )}
-        {subscriptions.slice(0, 3).map((subscription) => (
+        {subscriptions?.slice(0, 3).map((subscription) => (
           <p key={subscription.subscription_id} className="mt-2 text-xs text-slate-500">
             {subscription.billing_period === 'MONTHLY' ? 'Bulanan' : 'Tahunan'} · {subscription.status} · {formatRupiah(subscription.amount)}
             {subscription.redirect_url && subscription.status === 'PENDING' ? (

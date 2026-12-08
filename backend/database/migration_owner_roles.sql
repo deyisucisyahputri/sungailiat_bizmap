@@ -175,8 +175,10 @@ CREATE TABLE IF NOT EXISTS application_fee_settings (
 ) ENGINE=InnoDB;
 
 INSERT INTO application_fee_settings (setting_id, monthly_amount, yearly_amount)
-VALUES (1, 0, 0)
-ON DUPLICATE KEY UPDATE setting_id = VALUES(setting_id);
+VALUES (1, 300000, 1000000)
+ON DUPLICATE KEY UPDATE
+  monthly_amount = VALUES(monthly_amount),
+  yearly_amount = VALUES(yearly_amount);
 
 CREATE TABLE IF NOT EXISTS application_subscriptions (
   subscription_id BIGINT AUTO_INCREMENT PRIMARY KEY,
