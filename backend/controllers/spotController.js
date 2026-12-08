@@ -51,7 +51,8 @@ export async function getAllSpots(req, res, next) {
       params
     );
 
-    return sendSuccess(res, rows.map(formatSpotRow));
+    const canViewKioskDetails = ['PELANGGAN', 'INVESTOR', 'ADMIN'].includes(req.user?.role);
+    return sendSuccess(res, rows.map((row) => formatSpotRow(row, canViewKioskDetails)));
   } catch (err) {
     return next(err);
   }
@@ -89,7 +90,8 @@ export async function getNearestSpots(req, res, next) {
       [pointWKT]
     );
 
-    return sendSuccess(res, rows.map(formatSpotRow));
+    const canViewKioskDetails = ['PELANGGAN', 'INVESTOR', 'ADMIN'].includes(req.user?.role);
+    return sendSuccess(res, rows.map((row) => formatSpotRow(row, canViewKioskDetails)));
   } catch (err) {
     return next(err);
   }
@@ -120,7 +122,8 @@ export async function getSpotById(req, res, next) {
       return sendError(res, 'Titik lokasi bisnis tidak ditemukan.', 404);
     }
 
-    const spot = formatSpotRow(rows[0]);
+    const canViewKioskDetails = ['PELANGGAN', 'INVESTOR', 'ADMIN'].includes(req.user?.role);
+    const spot = formatSpotRow(rows[0], canViewKioskDetails);
 
     const nearbyRows = await query(
       `SELECT COUNT(*) AS nearby_count
@@ -141,8 +144,7 @@ export async function getSpotById(req, res, next) {
       }
     }
 
-    const isAdmin = req.user?.role === 'ADMIN';
-    const suggestedFeasibility = isAdmin
+    const suggestedFeasibility = !canViewKioskDetails
       ? undefined
       : calculateFeasibilityScore({
           zoneCommercialType: spot.commercial_type,

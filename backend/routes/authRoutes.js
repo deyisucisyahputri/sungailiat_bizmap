@@ -57,13 +57,20 @@ router.post(
       .withMessage('Kata sandi wajib diisi')
       .isLength({ min: 6, max: 100 })
       .withMessage('Kata sandi minimal 6 karakter'),
+    body('role')
+      .isIn(['PELANGGAN', 'INVESTOR'])
+      .withMessage('Pendaftaran hanya tersedia untuk Pelanggan atau Investor'),
     body('budget')
-      .optional()
+      .if((value, { req }) => req.body.role === 'INVESTOR')
+      .notEmpty()
+      .withMessage('Anggaran wajib diisi untuk akun Investor')
       .isFloat({ min: 0 })
       .withMessage('Anggaran harus berupa angka positif'),
     body('preferred_sector')
-      .optional()
+      .if((value, { req }) => req.body.role === 'INVESTOR')
       .trim()
+      .notEmpty()
+      .withMessage('Sektor pilihan wajib diisi untuk akun Investor')
       .isLength({ min: 2, max: 50 })
       .withMessage('Sektor pilihan tidak valid'),
     handleValidationErrors,

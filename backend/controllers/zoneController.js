@@ -102,7 +102,12 @@ export async function getZoneById(req, res, next) {
       target_market: rows[0].target_market,
       boundary: parseGeoJsonPolygon(rows[0].boundary_geojson),
       created_at: rows[0].created_at,
-      spots: spotRows.map(formatSpotRow),
+      spots: spotRows.map((spot) =>
+        formatSpotRow(
+          spot,
+          ['PELANGGAN', 'INVESTOR', 'ADMIN'].includes(req.user?.role)
+        )
+      ),
     };
 
     return sendSuccess(res, zone);

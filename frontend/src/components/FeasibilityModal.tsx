@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import type { BusinessSpot } from '../types';
-import { formatRupiah, resolveKioskInfo, toWhatsAppUrl } from '../utils/formatters';
+import { canViewKioskDetails, formatRupiah, resolveKioskInfo, toWhatsAppUrl } from '../utils/formatters';
 import { ScoreCategoryBadge, SpotStatusBadge } from './StatusBadge';
 
 interface FeasibilityModalProps {
@@ -71,8 +71,8 @@ export function FeasibilityModal({
       onNeedAuth();
       return;
     }
-    if (user?.role !== 'INVESTOR' && user?.role !== 'CUSTOMER') {
-      setError('Hanya akun Pelanggan atau Investor yang dapat mengajukan sesi evaluasi kelayakan.');
+    if (user?.role !== 'INVESTOR') {
+      setError('Hanya akun Pelaku Usaha yang dapat mengajukan evaluasi kelayakan.');
       return;
     }
 
@@ -92,9 +92,9 @@ export function FeasibilityModal({
   };
 
   const isAdmin = user?.role === 'ADMIN';
-  const canEvaluate = !isAuthenticated || user?.role === 'INVESTOR' || user?.role === 'CUSTOMER';
+  const canEvaluate = !isAuthenticated || user?.role === 'INVESTOR';
   const feasibility = !isAdmin ? spot?.suggested_feasibility : undefined;
-  const kiosk = spot ? resolveKioskInfo(spot) : null;
+  const kiosk = spot && canViewKioskDetails(user?.role) ? resolveKioskInfo(spot) : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs">

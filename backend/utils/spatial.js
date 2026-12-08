@@ -195,10 +195,10 @@ export function parseGeoJsonPolygon(raw) {
 }
 
 /**
- * Mengonversi baris business_spots menjadi format API { lat, lng } + informasi harga & kontak pemilik kios.
+ * Mengonversi baris business_spots; detail harga dan kontak hanya disertakan untuk pengguna masuk.
  * Di MySQL 8.4 SRID 4326: ST_X(location) = latitude, ST_Y(location) = longitude.
  */
-export function formatSpotRow(row) {
+export function formatSpotRow(row, includeKioskDetails = false) {
   const pricing = getKioskPricing(row.spot_code, row.commercial_type);
   return {
     spot_id: row.spot_id,
@@ -212,13 +212,17 @@ export function formatSpotRow(row) {
     zone_name: row.zone_name ?? undefined,
     commercial_type: row.commercial_type ?? undefined,
     target_market: row.target_market ?? undefined,
-    unit_type: pricing.unit_type,
-    dimensions: pricing.dimensions,
-    monthly_price: pricing.monthly_price,
-    yearly_price: pricing.yearly_price,
-    owner_name: pricing.owner_name,
-    owner_role: pricing.owner_role,
-    owner_phone: pricing.owner_phone,
+    ...(includeKioskDetails
+      ? {
+          unit_type: pricing.unit_type,
+          dimensions: pricing.dimensions,
+          monthly_price: pricing.monthly_price,
+          yearly_price: pricing.yearly_price,
+          owner_name: pricing.owner_name,
+          owner_role: pricing.owner_role,
+          owner_phone: pricing.owner_phone,
+        }
+      : {}),
     distance_meters:
       row.distance_meters !== undefined && row.distance_meters !== null
         ? Math.round(Number(row.distance_meters) * 100) / 100

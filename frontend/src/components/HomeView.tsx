@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react';
 import heroImage from '../../../src/assets/images/hero_sungailiat_bizmap_1795792771471.jpg';
 import { useAuth } from '../context/AuthContext';
 import type { BusinessSpot, BusinessZone } from '../types';
-import { formatRupiah, getRoleLabel, resolveKioskInfo } from '../utils/formatters';
+import { canViewKioskDetails, formatRupiah, getRoleLabel, resolveKioskInfo } from '../utils/formatters';
 import type { PageTab } from './Navbar';
 
 interface HomeViewProps {
@@ -43,11 +43,28 @@ export function HomeView({
   );
 
   const lowestMonthlyPrice = useMemo(() => {
+    if (!canViewKioskDetails(user?.role)) return null;
     if (spots.length === 0) return 1400000;
     return Math.min(...spots.map((s) => resolveKioskInfo(s).monthly_price));
-  }, [spots]);
+  }, [spots, user?.role]);
 
   const rolePrimaryAction = useMemo(() => {
+    if (user?.role === 'PELANGGAN') {
+      return {
+        tab: 'customer' as PageTab,
+        label: 'Dasbor Pelanggan',
+        desc: 'Kelola kios favorit, pengajuan sewa, tagihan, dan riwayat sewa Anda.',
+        icon: Store,
+      };
+    }
+    if (user?.role === 'TATA_KOTA') {
+      return {
+        tab: 'city' as PageTab,
+        label: 'Dasbor Tata Kota',
+        desc: 'Pantau zonasi, okupansi, kepadatan, dan laporan wilayah.',
+        icon: MapPin,
+      };
+    }
     if (user?.role === 'ADMIN') {
       return {
         tab: 'admin' as PageTab,
@@ -189,10 +206,15 @@ export function HomeView({
               </p>
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500">Tarif Sewa Mulai</p>
-              <p className="mt-1 text-2xl sm:text-3xl font-bold font-mono tabular-nums text-sky-700">
-                {formatRupiah(lowestMonthlyPrice)}
-                <span className="text-sm font-normal text-slate-500">/bln</span>
+              <p className="text-sm font-medium text-slate-500">
+                {isAuthenticated ? 'Tarif Sewa Mulai' : 'Informasi Tarif'}
+              </p>
+              <p className="mt-1 text-xl sm:text-2xl font-bold text-sky-700">
+                {lowestMonthlyPrice !== null
+                  ? `${formatRupiah(lowestMonthlyPrice)}/bln`
+                  : isAuthenticated
+                    ? 'Terbatas sesuai peran'
+                    : 'Daftar untuk melihat detail'}
               </p>
             </div>
           </div>

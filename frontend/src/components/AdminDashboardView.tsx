@@ -50,12 +50,13 @@ import {
 } from '../utils/formatters';
 import { SpotCoordinatePickerMap, ZonePolygonDrawerMap } from './AdminMapPickers';
 import { SessionStatusBadge, SpotStatusBadge } from './StatusBadge';
+import { AdminRentalView } from './AdminRentalView';
 
 interface AdminDashboardViewProps {
   onDataChanged: () => void;
 }
 
-type AdminSubTab = 'overview' | 'zones' | 'spots' | 'users' | 'investors' | 'sessions';
+type AdminSubTab = 'overview' | 'zones' | 'spots' | 'users' | 'investors' | 'sessions' | 'rentals';
 
 export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
   const [subTab, setSubTab] = useState<AdminSubTab>('overview');
@@ -359,7 +360,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44]">
-            Dasbor Tata Kota & Administrasi Sistem
+            Dasbor Administrasi BizMap
           </h1>
           <p className="mt-1 text-base text-slate-600">
             Pantau metrik geospasial Sungailiat serta kelola zona, titik lokasi, pengguna, dan
@@ -375,6 +376,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
             { id: 'users', label: 'Pengguna', icon: Users },
             { id: 'investors', label: 'Investor', icon: Wallet },
             { id: 'sessions', label: 'Sesi', icon: ClipboardList },
+            { id: 'rentals', label: 'Sewa & Pembayaran', icon: Wallet },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -1025,10 +1027,11 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
                 onChange={(e) => setUserRole(e.target.value as UserRole)}
                 className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base"
               >
-                <option value="INVESTOR">Investor</option>
-                <option value="CUSTOMER">Pelanggan</option>
+                <option value="PELANGGAN">Pelanggan</option>
+                <option value="INVESTOR">Pelaku Usaha</option>
                 <option value="ANALYST">Analis</option>
-                <option value="ADMIN">Admin Tata Kota</option>
+                <option value="ADMIN">Admin</option>
+                <option value="TATA_KOTA">Tata Kota</option>
               </select>
             </div>
             <div className="flex gap-2">
@@ -1393,6 +1396,7 @@ export function AdminDashboardView({ onDataChanged }: AdminDashboardViewProps) {
           </div>
         </div>
       )}
+      {subTab === 'rentals' && <AdminRentalView />}
     </div>
   );
 }

@@ -31,7 +31,9 @@ router.post(
       .withMessage('Kata sandi wajib diisi')
       .isLength({ min: 6 })
       .withMessage('Kata sandi minimal 6 karakter'),
-    body('role').isIn(['INVESTOR', 'ANALYST', 'ADMIN']).withMessage('Peran pengguna tidak valid'),
+    body('role')
+      .isIn(['PELANGGAN', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
+      .withMessage('Peran pengguna tidak valid'),
     handleValidationErrors,
   ],
   createUser
@@ -57,7 +59,9 @@ router.put(
       .optional({ checkFalsy: true })
       .isLength({ min: 6 })
       .withMessage('Kata sandi minimal 6 karakter'),
-    body('role').isIn(['INVESTOR', 'ANALYST', 'ADMIN']).withMessage('Peran pengguna tidak valid'),
+    body('role')
+      .isIn(['PELANGGAN', 'INVESTOR', 'ANALYST', 'ADMIN', 'TATA_KOTA'])
+      .withMessage('Peran pengguna tidak valid'),
     handleValidationErrors,
   ],
   updateUser

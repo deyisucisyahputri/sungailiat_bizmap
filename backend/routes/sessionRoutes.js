@@ -13,21 +13,21 @@ import { handleValidationErrors } from '../middleware/errorHandler.js';
 
 const router = Router();
 
-router.get('/recommendations', authenticate, authorizeRoles('INVESTOR', 'CUSTOMER'), getRecommendations);
+router.get('/recommendations', authenticate, authorizeRoles('INVESTOR'), getRecommendations);
 router.get(
   '/preview/:spot_id',
   authenticate,
-  authorizeRoles('INVESTOR', 'CUSTOMER', 'ANALYST'),
+  authorizeRoles('INVESTOR', 'ANALYST', 'ADMIN'),
   [param('spot_id').isInt({ min: 1 }).withMessage('ID titik tidak valid'), handleValidationErrors],
   getFeasibilityPreview
 );
 
-router.get('/', authenticate, getSessions);
+router.get('/', authenticate, authorizeRoles('INVESTOR', 'ANALYST', 'ADMIN'), getSessions);
 
 router.post(
   '/',
   authenticate,
-  authorizeRoles('INVESTOR', 'CUSTOMER'),
+  authorizeRoles('INVESTOR'),
   [
     body('spot_id').isInt({ min: 1 }).withMessage('Titik lokasi wajib dipilih'),
     handleValidationErrors,
@@ -43,6 +43,7 @@ router.put(
     param('id').isInt({ min: 1 }).withMessage('ID sesi tidak valid'),
     body('score').isFloat({ min: 0, max: 100 }).withMessage('Skor harus antara 0 hingga 100'),
     body('status').isIn(['PENDING', 'APPROVED', 'REJECTED']).withMessage('Status evaluasi tidak valid'),
+    body('review_note').optional({ nullable: true }).isLength({ max: 2000 }),
     handleValidationErrors,
   ],
   updateSession

@@ -13,12 +13,12 @@ import { handleValidationErrors } from '../middleware/errorHandler.js';
 const router = Router();
 
 router.get('/', authenticate, authorizeRoles('ADMIN', 'ANALYST'), getAllInvestors);
-router.get('/me', authenticate, getMyInvestorProfile);
+router.get('/me', authenticate, authorizeRoles('INVESTOR'), getMyInvestorProfile);
 
 router.post(
   '/',
   authenticate,
-  authorizeRoles('INVESTOR', 'CUSTOMER', 'ADMIN'),
+  authorizeRoles('INVESTOR', 'ADMIN'),
   [
     body('budget').isFloat({ min: 0 }).withMessage('Anggaran harus berupa angka >= 0'),
     body('preferred_sector')
@@ -34,7 +34,7 @@ router.post(
 router.put(
   '/:id',
   authenticate,
-  authorizeRoles('INVESTOR', 'CUSTOMER', 'ADMIN'),
+  authorizeRoles('INVESTOR', 'ADMIN'),
   [
     param('id').isInt({ min: 1 }).withMessage('ID investor tidak valid'),
     body('budget').isFloat({ min: 0 }).withMessage('Anggaran harus berupa angka >= 0'),

@@ -1,4 +1,4 @@
-import { Award, CheckCircle2, MapPin, Save, Sparkles } from 'lucide-react';
+import { Award, CheckCircle2, MapPin, Save, Scale, Sparkles } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -16,6 +16,7 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
   const [budget, setBudget] = useState(String(investor?.budget ?? 250000000));
   const [preferredSector, setPreferredSector] = useState(investor?.preferred_sector || 'Kuliner');
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [compareIds, setCompareIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -61,6 +62,20 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
       setSaving(false);
     }
   };
+
+  const toggleComparison = (spotId: number) => {
+    setCompareIds((current) => {
+      if (current.includes(spotId)) return current.filter((id) => id !== spotId);
+      if (current.length >= 3) {
+        setError('Perbandingan dibatasi maksimal tiga lokasi.');
+        return current;
+      }
+      setError(null);
+      return [...current, spotId];
+    });
+  };
+
+  const comparedSpots = recommendations.filter((spot) => compareIds.includes(spot.spot_id));
 
   return (
     <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 space-y-6">
@@ -158,6 +173,37 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
             </span>
           </div>
 
+          {comparedSpots.length > 0 && (
+            <section className="overflow-x-auto rounded-xl border border-sky-200 bg-sky-50/60 p-4">
+              <h3 className="mb-3 flex items-center gap-2 font-bold text-[#0A1F44]">
+                <Scale className="h-4 w-4" />
+                Perbandingan Lokasi
+              </h3>
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="text-slate-600">
+                  <tr>
+                    <th className="py-2 pr-3">Lokasi</th>
+                    <th className="py-2 pr-3">Zona / Sektor</th>
+                    <th className="py-2 pr-3">Sewa / Tahun</th>
+                    <th className="py-2 pr-3">Skor</th>
+                    <th className="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-sky-100">
+                  {comparedSpots.map((spot) => (
+                    <tr key={spot.spot_id}>
+                      <td className="py-2 pr-3 font-mono font-semibold">{spot.spot_code}</td>
+                      <td className="py-2 pr-3">{spot.zone_name} · {spot.commercial_type}</td>
+                      <td className="py-2 pr-3">{formatRupiah(spot.yearly_price)}</td>
+                      <td className="py-2 pr-3">{spot.feasibility.total_score.toFixed(1)}</td>
+                      <td className="py-2">{spot.status === 'AVAILABLE' ? 'Tersedia' : spot.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
+
           {loading ? (
             <div className="space-y-3">
               {[1, 2].map((n) => (
@@ -231,6 +277,18 @@ export function RecommendationsView({ onInspectSpot, onFocusOnMap }: Recommendat
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleComparison(item.spot_id)}
+                      className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-4 text-sm font-semibold ${
+                        compareIds.includes(item.spot_id)
+                          ? 'border-sky-500 bg-sky-50 text-[#0A1F44]'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Scale className="h-4 w-4" />
+                      {compareIds.includes(item.spot_id) ? 'Hapus Perbandingan' : 'Bandingkan'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onFocusOnMap(item.location)}

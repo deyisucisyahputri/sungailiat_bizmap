@@ -7,7 +7,7 @@ import {
   getZoneById,
   updateZone,
 } from '../controllers/zoneController.js';
-import { authenticate, authorizeRoles } from '../middleware/auth.js';
+import { authenticate, authorizeRoles, optionalAuth } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/errorHandler.js';
 
 const router = Router();
@@ -15,6 +15,7 @@ const router = Router();
 router.get('/', getAllZones);
 router.get(
   '/:id',
+  optionalAuth,
   [param('id').isInt({ min: 1 }).withMessage('ID zona tidak valid'), handleValidationErrors],
   getZoneById
 );

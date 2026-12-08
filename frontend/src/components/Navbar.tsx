@@ -11,6 +11,8 @@ export type PageTab =
   | 'history'
   | 'analyst'
   | 'admin'
+  | 'customer'
+  | 'city'
   | 'auth';
 
 interface NavbarProps {
@@ -30,7 +32,9 @@ export function Navbar({ activeTab, onNavigate, onLogout }: NavbarProps) {
     { id: 'browser', label: 'Jelajah Lokasi' },
   ];
 
-  if (user?.role === 'INVESTOR' || user?.role === 'CUSTOMER') {
+  if (user?.role === 'PELANGGAN') {
+    navItems.push({ id: 'customer', label: 'Dasbor Pelanggan' });
+  } else if (user?.role === 'INVESTOR') {
     navItems.push({ id: 'recommendations', label: 'Rekomendasi' });
     navItems.push({ id: 'history', label: 'Riwayat Evaluasi' });
   } else if (user?.role === 'ANALYST') {
@@ -39,6 +43,8 @@ export function Navbar({ activeTab, onNavigate, onLogout }: NavbarProps) {
   } else if (user?.role === 'ADMIN') {
     navItems.push({ id: 'admin', label: 'Dasbor Admin' });
     navItems.push({ id: 'history', label: 'Riwayat Evaluasi' });
+  } else if (user?.role === 'TATA_KOTA') {
+    navItems.push({ id: 'city', label: 'Dasbor Tata Kota' });
   }
 
   const handleSelect = (tab: PageTab) => {

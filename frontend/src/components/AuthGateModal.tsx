@@ -1,6 +1,5 @@
 import { Lock, LogIn, Store, UserPlus, X } from 'lucide-react';
 import type { BusinessSpot } from '../types';
-import { formatRupiah, resolveKioskInfo } from '../utils/formatters';
 import { SpotStatusBadge } from './StatusBadge';
 
 interface AuthGateModalProps {
@@ -17,8 +16,6 @@ export function AuthGateModal({
   onGoRegister,
 }: AuthGateModalProps) {
   if (!spot) return null;
-
-  const kiosk = resolveKioskInfo(spot);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-xs">
@@ -46,19 +43,12 @@ export function AuthGateModal({
                 <span className="font-mono text-base font-bold text-[#0A1F44]">
                   {spot.spot_code}
                 </span>
-                <span className="text-sm text-slate-600">· {kiosk.unit_type}</span>
               </div>
               <SpotStatusBadge status={spot.status} />
             </div>
-            <p className="text-sm font-medium text-slate-800">
-              {spot.zone_name} · Luas {kiosk.dimensions}
-            </p>
+            <p className="text-sm font-medium text-slate-800">{spot.zone_name}</p>
             <p className="text-sm text-slate-700">
-              Estimasi sewa:{' '}
-              <strong className="font-mono tabular-nums text-[#0A1F44]">
-                {formatRupiah(kiosk.monthly_price)}/bulan
-              </strong>{' '}
-              ({formatRupiah(kiosk.yearly_price)}/tahun)
+              {spot.commercial_type} · {spot.target_market}
             </p>
           </div>
 
@@ -67,9 +57,7 @@ export function AuthGateModal({
               Silakan masuk atau daftar akun terlebih dahulu.
             </p>
             <p className="text-sm text-slate-600">
-              Untuk melihat informasi lebih lanjut mengenai kios atau lapak—termasuk titik koordinat
-              presisi, analisis kepadatan usaha radius 1 km, rincian skor kelayakan, dan pengajuan
-              sewa/evaluasi—Anda harus masuk atau mendaftar sebagai pengguna terdaftar.
+              Daftar untuk melihat detail kios dan mengakses layanan yang sesuai dengan peran Anda.
             </p>
           </div>
 
@@ -80,7 +68,7 @@ export function AuthGateModal({
               className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#0A1F44] px-4 text-sm font-semibold text-white hover:bg-[#132f63] transition-colors cursor-pointer"
             >
               <LogIn className="h-4 w-4" />
-              Masuk Akun
+              Masuk
             </button>
             <button
               type="button"
@@ -88,7 +76,7 @@ export function AuthGateModal({
               className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 transition-colors cursor-pointer"
             >
               <UserPlus className="h-4 w-4" />
-              Daftar Investor Baru
+              Daftar untuk Melihat Detail
             </button>
           </div>
         </div>

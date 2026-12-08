@@ -13,7 +13,7 @@ import { handleValidationErrors } from '../middleware/errorHandler.js';
 
 const router = Router();
 
-router.get('/', getAllSpots);
+router.get('/', optionalAuth, getAllSpots);
 
 router.get(
   '/nearest',
@@ -22,6 +22,7 @@ router.get(
     query('lng').isFloat({ min: -180, max: 180 }).withMessage('Longitude tidak valid'),
     query('limit').optional().isInt({ min: 1, max: 25 }),
     handleValidationErrors,
+    optionalAuth,
   ],
   getNearestSpots
 );

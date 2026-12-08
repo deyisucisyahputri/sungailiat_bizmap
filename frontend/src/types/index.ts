@@ -1,4 +1,4 @@
-export type UserRole = 'INVESTOR' | 'CUSTOMER' | 'ANALYST' | 'ADMIN';
+export type UserRole = 'PELANGGAN' | 'INVESTOR' | 'ANALYST' | 'ADMIN' | 'TATA_KOTA';
 export type SpotStatus = 'AVAILABLE' | 'OCCUPIED' | 'RESERVED';
 export type SessionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
@@ -100,6 +100,7 @@ export interface BusinessSession {
   evaluation_date: string;
   score: number;
   status: SessionStatus;
+  review_note?: string | null;
   score_category: string;
   spot_code: string;
   spot_status?: SpotStatus;
@@ -124,7 +125,60 @@ export interface RecommendationItem {
   zone_name: string;
   commercial_type: string;
   target_market: string;
+  monthly_price: number;
+  yearly_price: number;
   feasibility: FeasibilityResult;
+}
+
+export type RentalApplicationStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'ACTIVE'
+  | 'COMPLETED';
+export type RentalBillStatus = 'UNPAID' | 'AWAITING_VERIFICATION' | 'PAID' | 'REJECTED';
+
+export interface RentalApplication {
+  application_id: number;
+  user_id: number;
+  spot_id: number;
+  application_status: RentalApplicationStatus;
+  requested_at: string;
+  reviewed_at?: string | null;
+  customer_name?: string;
+  spot_code: string;
+  spot_status: SpotStatus;
+  zone_name: string;
+  commercial_type: string;
+  bill_id?: number | null;
+  amount?: number | null;
+  due_date?: string | null;
+  bill_status?: RentalBillStatus | null;
+  payment_reference?: string | null;
+  payment_submitted_at?: string | null;
+  paid_at?: string | null;
+}
+
+export interface RentalBill {
+  bill_id: number;
+  application_id: number;
+  amount: number;
+  due_date: string;
+  status: RentalBillStatus;
+  payment_reference?: string | null;
+  payment_submitted_at?: string | null;
+  paid_at?: string | null;
+  created_at: string;
+  user_id?: number;
+  application_status?: RentalApplicationStatus;
+  customer_name?: string;
+  spot_code: string;
+  zone_name: string;
+}
+
+export interface RentalRevenueSummary {
+  paid_bills: number;
+  total_revenue: number;
 }
 
 export interface DashboardStats {

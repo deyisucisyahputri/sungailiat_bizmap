@@ -15,6 +15,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
   const [selectedSession, setSelectedSession] = useState<BusinessSession | null>(null);
   const [preview, setPreview] = useState<FeasibilityResult | null>(null);
   const [scoreInput, setScoreInput] = useState('75');
+  const [reviewNote, setReviewNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -42,6 +43,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
   const handleSelectSession = async (session: BusinessSession) => {
     setSelectedSession(session);
     setScoreInput(String(session.score));
+    setReviewNote(session.review_note || '');
     setFeedback(null);
     setError(null);
     try {
@@ -66,6 +68,7 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
       await api.sessions.update(selectedSession.session_id, {
         score: numericScore,
         status: newStatus,
+        review_note: reviewNote.trim(),
       });
       setFeedback(
         `Sesi #${selectedSession.session_id} (${selectedSession.spot_code}) berhasil ditetapkan sebagai ${
@@ -280,6 +283,20 @@ export function AnalystPanelView({ onUpdated }: AnalystPanelViewProps) {
                 <p className="mt-1.5 text-xs text-slate-500">
                   &ge;75 Sangat Layak · 50–74 Layak · &lt;50 Kurang Layak
                 </p>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-slate-700">
+                  Catatan Analis
+                </label>
+                <textarea
+                  value={reviewNote}
+                  onChange={(event) => setReviewNote(event.target.value)}
+                  maxLength={2000}
+                  rows={4}
+                  placeholder="Tulis alasan penilaian atau rekomendasi..."
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2">

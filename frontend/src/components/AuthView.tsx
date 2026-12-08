@@ -12,10 +12,11 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import type { User } from '../types';
 import { COMMERCIAL_TYPES } from '../utils/formatters';
 
 interface AuthViewProps {
-  onSuccess: () => void;
+  onSuccess: (user: User) => void;
   initialMode?: 'login' | 'register';
   noticeMessage?: string | null;
   noticeTone?: 'info' | 'success';
@@ -26,15 +27,15 @@ const DEMO_ACCOUNTS = [
     full_name: 'Deyi Suci Syahputri',
     username: 'deyi_investor',
     phone_number: '081234567890',
-    role: 'Investor',
-    desc: 'Profil investor & pengajuan evaluasi kelayakan',
+    role: 'Pelaku Usaha',
+    desc: 'Rekomendasi, perbandingan lokasi & evaluasi kelayakan',
   },
   {
     full_name: 'Pelanggan Demo',
     username: 'pelanggan_demo',
     phone_number: '081234567891',
     role: 'Pelanggan',
-    desc: 'Jelajah lokasi, rekomendasi, dan pengajuan evaluasi',
+    desc: 'Favorit kios, pengajuan sewa, tagihan & riwayat sewa',
   },
   {
     full_name: 'Budi Analyst',
@@ -44,11 +45,18 @@ const DEMO_ACCOUNTS = [
     desc: 'Peninjauan sesi PENDING & penilaian skor',
   },
   {
-    full_name: 'Admin Tata Kota Sungailiat',
+    full_name: 'Administrator Sungailiat',
     username: 'admin_sungailiat',
     phone_number: '081122334455',
     role: 'Admin',
-    desc: 'Dasbor analitik & CRUD zona, titik, pengguna',
+    desc: 'Kelola data dan verifikasi pembayaran',
+  },
+  {
+    full_name: 'Petugas Tata Kota Sungailiat',
+    username: 'tata_kota_sungailiat',
+    phone_number: '081122334456',
+    role: 'Tata Kota',
+    desc: 'Pantau zonasi, okupansi dan kepadatan tanpa akses pembayaran',
   },
 ];
 
@@ -67,6 +75,7 @@ export function AuthView({
   const [showPassword, setShowPassword] = useState(false);
   const [budget, setBudget] = useState('250000000');
   const [preferredSector, setPreferredSector] = useState('Kuliner');
+  const [registrationRole, setRegistrationRole] = useState<'PELANGGAN' | 'INVESTOR'>('PELANGGAN');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -75,8 +84,8 @@ export function AuthView({
     setError(null);
     setLoading(true);
     try {
-      await login(username.trim(), phoneNumber.trim(), password);
-      onSuccess();
+      const user = await login(username.trim(), phoneNumber.trim(), password);
+      onSuccess(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal masuk ke sistem');
     } finally {
@@ -89,17 +98,22 @@ export function AuthView({
     setError(null);
     setLoading(true);
     try {
-      await register({
+      const user = await register({
         full_name: fullName.trim(),
         username: username.trim().toLowerCase(),
         phone_number: phoneNumber.trim(),
         password,
-        budget: Number(budget) || 150000000,
-        preferred_sector: preferredSector,
+        role: registrationRole,
+        ...(registrationRole === 'INVESTOR'
+          ? {
+              budget: Number(budget),
+              preferred_sector: preferredSector,
+            }
+          : {}),
       });
-      onSuccess();
+      onSuccess(user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mendaftar sebagai investor');
+      setError(err instanceof Error ? err.message : 'Gagal mendaftarkan akun');
     } finally {
       setLoading(false);
     }
@@ -200,7 +214,7 @@ export function AuthView({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Daftar Investor Baru
+              Buat Akun Baru
             </button>
           </div>
 
@@ -307,12 +321,37 @@ export function AuthView({
           ) : (
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <h2 className="text-xl font-bold text-[#0A1F44]">Pendaftaran Akun Investor</h2>
+                <h2 className="text-xl font-bold text-[#0A1F44]">Pendaftaran Akun</h2>
                 <p className="mt-1 text-base text-slate-600">
-                  Buat akun investor baru dengan username, nomor telepon, dan kata sandi untuk
-                  mengakses informasi kios dan evaluasi kelayakan.
+                  Pilih jenis akun. Akun internal hanya dapat dibuat oleh Admin.
                 </p>
               </div>
+
+              <fieldset>
+                <legend className="mb-2 block text-sm font-semibold text-slate-700">
+                  Daftar sebagai
+                </legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {([
+                    ['PELANGGAN', 'Pelanggan'],
+                    ['INVESTOR', 'Pelaku Usaha'],
+                  ] as const).map(([role, label]) => (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setRegistrationRole(role)}
+                      aria-pressed={registrationRole === role}
+                      className={`h-11 rounded-lg border px-3 text-base font-semibold transition-colors ${
+                        registrationRole === role
+                          ? 'border-[#0A1F44] bg-sky-50 text-[#0A1F44]'
+                          : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
 
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -386,39 +425,41 @@ export function AuthView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    Sektor Bisnis Pilihan
-                  </label>
-                  <select
-                    value={preferredSector}
-                    onChange={(e) => setPreferredSector(e.target.value)}
-                    className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  >
-                    {COMMERCIAL_TYPES.map((sector) => (
-                      <option key={sector} value={sector}>
-                        {sector}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {registrationRole === 'INVESTOR' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Sektor Bisnis Pilihan
+                    </label>
+                    <select
+                      value={preferredSector}
+                      onChange={(e) => setPreferredSector(e.target.value)}
+                      className="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    >
+                      {COMMERCIAL_TYPES.map((sector) => (
+                        <option key={sector} value={sector}>
+                          {sector}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                    Anggaran Investasi (Rp)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={5000000}
-                    required
-                    value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
-                    className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-base font-mono tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
-                  />
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                      Anggaran Investasi (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000000}
+                      required
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-base font-mono tabular-nums text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <button
                 type="submit"
@@ -426,7 +467,9 @@ export function AuthView({
                 className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-sky-600 px-6 text-base font-semibold text-white hover:bg-sky-700 disabled:opacity-60 transition-colors cursor-pointer"
               >
                 <UserPlus className="h-5 w-5" />
-                {loading ? 'Mendaftarkan...' : 'Daftar Sebagai Investor'}
+                {loading
+                  ? 'Mendaftarkan...'
+                  : `Daftar Sebagai ${registrationRole === 'PELANGGAN' ? 'Pelanggan' : 'Pelaku Usaha'}`}
               </button>
             </form>
           )}

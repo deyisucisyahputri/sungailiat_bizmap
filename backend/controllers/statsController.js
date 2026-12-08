@@ -5,7 +5,9 @@ export async function getDashboardStats(_req, res, next) {
   try {
     const [[zoneCount]] = [await query('SELECT COUNT(*) AS total FROM business_zones')];
     const [[spotCount]] = [await query('SELECT COUNT(*) AS total FROM business_spots')];
-    const [[investorCount]] = [await query('SELECT COUNT(*) AS total FROM investors')];
+    const [[investorCount]] = [
+      await query("SELECT COUNT(*) AS total FROM users WHERE role = 'INVESTOR'"),
+    ];
     const [[avgScoreRow]] = [
       await query('SELECT COALESCE(ROUND(AVG(score), 2), 0) AS avg_score FROM business_sessions'),
     ];

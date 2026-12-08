@@ -1,4 +1,4 @@
-import { assertEnum, ENUMS, query } from '../config/db.js';
+import pool, { assertEnum, ENUMS, query } from '../config/db.js';
 import { hashPassword } from '../utils/password.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 
@@ -17,6 +17,8 @@ export async function getAllUsers(_req, res, next) {
 }
 
 export async function createUser(req, res, next) {
+  let connection;
+  let transactionStarted = false;
   try {
     const fullName = String(req.body.full_name).trim();
     const phoneNumber = String(req.body.phone_number).trim();
@@ -24,7 +26,10 @@ export async function createUser(req, res, next) {
     const username = String(req.body.username || '').trim().toLowerCase();
     const password = String(req.body.password || '');
 
-    const result = await query(
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [result] = await connection.execute(
       'INSERT INTO users (full_name, phone_number, role) VALUES (?, ?, ?)',
       [fullName, phoneNumber, role]
     );
@@ -33,13 +38,20 @@ export async function createUser(req, res, next) {
 
     if (username && password) {
       const passwordHash = hashPassword(password);
-      await query(
+      await connection.execute(
         'INSERT INTO user_credentials (user_id, username, password_hash) VALUES (?, ?, ?)',
         [newUserId, username, passwordHash]
       );
     }
 
-    const [created] = await query(
+    if (role === 'INVESTOR') {
+      await connection.execute(
+        'INSERT INTO investors (user_id, budget, preferred_sector) VALUES (?, ?, ?)',
+        [newUserId, Number(req.body.budget || 0), String(req.body.preferred_sector || 'Kuliner').trim()]
+      );
+    }
+
+    const [createdRows] = await connection.execute(
       `SELECT u.user_id, u.full_name, u.phone_number, u.role, u.created_at, uc.username
        FROM users u
        LEFT JOIN user_credentials uc ON uc.user_id = u.user_id
@@ -47,9 +59,14 @@ export async function createUser(req, res, next) {
       [newUserId]
     );
 
-    return sendSuccess(res, created, 'Pengguna berhasil ditambahkan', 201);
+    await connection.commit();
+    transactionStarted = false;
+    return sendSuccess(res, createdRows[0], 'Pengguna berhasil ditambahkan', 201);
   } catch (err) {
+    if (connection && transactionStarted) await connection.rollback();
     return next(err);
+  } finally {
+    if (connection) connection.release();
   }
 }
 
@@ -69,6 +86,18 @@ export async function updateUser(req, res, next) {
       'UPDATE users SET full_name = ?, phone_number = ?, role = ? WHERE user_id = ?',
       [fullName, phoneNumber, role, userId]
     );
+
+    if (role === 'INVESTOR') {
+      const investorRows = await query('SELECT investor_id FROM investors WHERE user_id = ? LIMIT 1', [
+        userId,
+      ]);
+      if (investorRows.length === 0) {
+        await query(
+          'INSERT INTO investors (user_id, budget, preferred_sector) VALUES (?, 0, ?)',
+          [userId, 'Kuliner']
+        );
+      }
+    }
 
     const username = req.body.username ? String(req.body.username).trim().toLowerCase() : '';
     const password = req.body.password ? String(req.body.password) : '';

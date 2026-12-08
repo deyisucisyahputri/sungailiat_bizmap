@@ -16,6 +16,7 @@ import { api } from '../services/api';
 import type { BusinessSpot, BusinessZone, LatLngPoint } from '../types';
 import {
   COMMERCIAL_TYPES,
+  canViewKioskDetails,
   formatRupiah,
   resolveKioskInfo,
   toWhatsAppUrl,
@@ -36,6 +37,7 @@ export function LocationBrowserView({
   onFocusOnMap,
 }: LocationBrowserViewProps) {
   const { user, isAuthenticated } = useAuth();
+  const canSeeKioskDetails = canViewKioskDetails(user?.role);
   const isAdmin = user?.role === 'ADMIN';
   const [viewMode, setViewMode] = useState<'spots' | 'zones'>('spots');
   const [search, setSearch] = useState('');
@@ -223,7 +225,7 @@ export function LocationBrowserView({
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {filteredSpots.map((spot) => {
-              const kiosk = resolveKioskInfo(spot);
+              const kiosk = canSeeKioskDetails ? resolveKioskInfo(spot) : null;
               return (
               <div
                 key={spot.spot_id}
@@ -238,21 +240,25 @@ export function LocationBrowserView({
                     <SpotStatusBadge status={spot.status} />
                   </div>
                   <h3 className="mt-2.5 text-base font-bold text-slate-900">
-                    {kiosk.unit_type} · {kiosk.dimensions}
+                    {kiosk
+                      ? `${kiosk.unit_type} · ${kiosk.dimensions}`
+                      : `${spot.commercial_type || 'Usaha'} · ${spot.zone_name}`}
                   </h3>
                   <p className="mt-1 text-sm text-slate-600">
                     {spot.zone_name} <span aria-hidden="true">·</span> {spot.commercial_type}
                   </p>
-                  <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 border border-slate-100">
-                    <p className="text-xs text-slate-500">Harga Sewa Kios / Lapak</p>
-                    <p className="font-mono text-base font-bold tabular-nums text-[#0A1F44]">
-                      {formatRupiah(kiosk.monthly_price)}/bln{' '}
-                      <span className="text-xs font-normal text-slate-500">
-                        ({formatRupiah(kiosk.yearly_price)}/thn)
-                      </span>
-                    </p>
-                  </div>
-                  {isAuthenticated ? (
+                  {kiosk && (
+                    <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2.5 border border-slate-100">
+                      <p className="text-xs text-slate-500">Harga Sewa Kios / Lapak</p>
+                      <p className="font-mono text-base font-bold tabular-nums text-[#0A1F44]">
+                        {formatRupiah(kiosk.monthly_price)}/bln{' '}
+                        <span className="text-xs font-normal text-slate-500">
+                          ({formatRupiah(kiosk.yearly_price)}/thn)
+                        </span>
+                      </p>
+                    </div>
+                  )}
+                  {canSeeKioskDetails && kiosk ? (
                     <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5">
                       <p className="font-mono text-xs tabular-nums text-slate-500">
                         Koordinat: {spot.location.lat.toFixed(5)}, {spot.location.lng.toFixed(5)}
@@ -288,7 +294,7 @@ export function LocationBrowserView({
                   ) : (
                     <p className="mt-2.5 flex items-center gap-1.5 text-xs font-medium text-sky-700">
                       <Lock className="h-3.5 w-3.5" />
-                      Masuk / daftar untuk kontak pemilik &amp; detail kios
+                      Daftar untuk melihat detail kios
                     </p>
                   )}
                 </div>
@@ -304,7 +310,7 @@ export function LocationBrowserView({
                       ? isAdmin
                         ? 'Detail & Kontak'
                         : 'Evaluasi & Detail'
-                      : 'Info Lebih Lanjut'}
+                      : 'Daftar untuk Melihat Detail'}
                   </button>
                   <button
                     type="button"
@@ -407,26 +413,34 @@ export function LocationBrowserView({
                         <thead>
                           <tr className="border-b border-slate-200 text-slate-500">
                             <th className="py-2.5 pr-4 font-semibold">Kode Titik</th>
-                            <th className="py-2.5 pr-4 font-semibold">Unit &amp; Luas</th>
-                            <th className="py-2.5 pr-4 font-semibold">Harga Sewa / Bln</th>
+                            {canSeeKioskDetails && (
+                              <>
+                                <th className="py-2.5 pr-4 font-semibold">Unit &amp; Luas</th>
+                                <th className="py-2.5 pr-4 font-semibold">Harga Sewa / Bln</th>
+                              </>
+                            )}
                             <th className="py-2.5 pr-4 font-semibold">Status</th>
                             <th className="py-2.5 text-right font-semibold">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {(selectedZoneDetail.spots || []).map((sp) => {
-                            const kiosk = resolveKioskInfo(sp);
+                            const kiosk = canSeeKioskDetails ? resolveKioskInfo(sp) : null;
                             return (
                               <tr key={sp.spot_id} className="hover:bg-slate-50">
                                 <td className="py-3 pr-4 font-mono font-semibold text-[#0A1F44]">
                                   {sp.spot_code}
                                 </td>
-                                <td className="py-3 pr-4 text-slate-700">
-                                  {kiosk.unit_type} ({kiosk.dimensions})
-                                </td>
-                                <td className="py-3 pr-4 font-mono tabular-nums font-semibold text-[#0A1F44]">
-                                  {formatRupiah(kiosk.monthly_price)}
-                                </td>
+                                {kiosk && (
+                                  <>
+                                    <td className="py-3 pr-4 text-slate-700">
+                                      {kiosk.unit_type} ({kiosk.dimensions})
+                                    </td>
+                                    <td className="py-3 pr-4 font-mono tabular-nums font-semibold text-[#0A1F44]">
+                                      {formatRupiah(kiosk.monthly_price)}
+                                    </td>
+                                  </>
+                                )}
                                 <td className="py-3 pr-4">
                                   <SpotStatusBadge status={sp.status} />
                                 </td>
@@ -436,7 +450,7 @@ export function LocationBrowserView({
                                     onClick={() => onInspectSpot(sp.spot_id)}
                                     className="text-sm font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
                                   >
-                                    {isAuthenticated ? 'Detail & Evaluasi' : 'Info Lebih Lanjut'}
+                                    {canSeeKioskDetails ? 'Detail & Evaluasi' : 'Daftar untuk Melihat Detail'}
                                   </button>
                                 </td>
                               </tr>

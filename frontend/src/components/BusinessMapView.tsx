@@ -29,6 +29,7 @@ import { api } from '../services/api';
 import type { BusinessSpot, BusinessZone, LatLngPoint } from '../types';
 import {
   formatDistance,
+  canViewKioskDetails,
   formatRupiah,
   geoJsonToLeafletPolygon,
   getSpotStatusLabel,
@@ -328,7 +329,7 @@ export function BusinessMapView({
               {showSpots &&
                 filteredSpots.map((spot) => {
                   const palette = getMarkerColors(spot.status);
-                  const kiosk = resolveKioskInfo(spot);
+                  const kiosk = canViewKioskDetails(user?.role) ? resolveKioskInfo(spot) : null;
                   return (
                     <CircleMarker
                       key={spot.spot_id}
@@ -351,19 +352,20 @@ export function BusinessMapView({
                           </div>
                           <div className="space-y-1 text-sm text-slate-700 border-t border-slate-100 pt-2">
                             <p className="font-semibold text-slate-900">
-                              {kiosk.unit_type} · {kiosk.dimensions}
+                              {kiosk ? `${kiosk.unit_type} · ${kiosk.dimensions}` : spot.zone_name}
                             </p>
-                            <p className="text-slate-700">{spot.zone_name}</p>
-                            <p className="font-mono tabular-nums font-bold text-[#0A1F44]">
-                              {formatRupiah(kiosk.monthly_price)}/bln{' '}
-                              <span className="text-xs font-normal text-slate-500">
-                                ({formatRupiah(kiosk.yearly_price)}/thn)
-                              </span>
-                            </p>
+                            {kiosk && (
+                              <p className="font-mono tabular-nums font-bold text-[#0A1F44]">
+                                {formatRupiah(kiosk.monthly_price)}/bln{' '}
+                                <span className="text-xs font-normal text-slate-500">
+                                  ({formatRupiah(kiosk.yearly_price)}/thn)
+                                </span>
+                              </p>
+                            )}
                             <p className="text-xs text-slate-500">
                               Sektor: {spot.commercial_type} · {spot.target_market}
                             </p>
-                            {isAuthenticated ? (
+                            {isAuthenticated && kiosk ? (
                               <div className="space-y-1 border-t border-slate-100 pt-1.5">
                                 <p className="font-mono text-xs text-slate-500 tabular-nums">
                                   {spot.location.lat.toFixed(5)}, {spot.location.lng.toFixed(5)}
@@ -393,7 +395,7 @@ export function BusinessMapView({
                               </div>
                             ) : (
                               <p className="text-xs font-medium text-sky-700">
-                                Masuk / daftar untuk kontak pemilik &amp; info lengkap
+                                Daftar untuk melihat detail kios
                               </p>
                             )}
                           </div>
@@ -404,7 +406,11 @@ export function BusinessMapView({
                                 onClick={() => onInspectSpot(spot.spot_id)}
                                 className="flex-1 rounded-lg bg-[#0A1F44] px-3 py-2 text-xs font-semibold text-white hover:bg-[#132f63] cursor-pointer"
                               >
-                                {isAuthenticated ? 'Ajukan Evaluasi' : 'Info Lebih Lanjut'}
+                                {isAuthenticated
+                                  ? user?.role === 'INVESTOR'
+                                    ? 'Ajukan Evaluasi'
+                                    : 'Lihat Detail'
+                                  : 'Daftar untuk Melihat Detail'}
                               </button>
                             )}
                             <button

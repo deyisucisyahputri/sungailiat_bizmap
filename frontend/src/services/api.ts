@@ -7,6 +7,9 @@ import type {
   GeoJsonPolygon,
   InvestorProfile,
   RecommendationItem,
+  RentalApplication,
+  RentalBill,
+  RentalRevenueSummary,
   SessionStatus,
   SpotStatus,
   User,
@@ -73,8 +76,9 @@ export const api = {
       username: string;
       phone_number: string;
       password: string;
-      budget: number;
-      preferred_sector: string;
+      role: Extract<UserRole, 'PELANGGAN' | 'INVESTOR'>;
+      budget?: number;
+      preferred_sector?: string;
     }) =>
       request<{ token: string; user: User; investor: InvestorProfile | null }>('/auth/register', {
         method: 'POST',
@@ -253,7 +257,7 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    update: (id: number, body: { score: number; status: SessionStatus }) =>
+    update: (id: number, body: { score: number; status: SessionStatus; review_note?: string }) =>
       request<BusinessSession>(`/sessions/${id}`, {
         method: 'PUT',
         body: JSON.stringify(body),
@@ -266,5 +270,36 @@ export const api = {
 
   stats: {
     get: () => request<DashboardStats>('/stats'),
+  },
+
+  rentals: {
+    favorites: () => request<BusinessSpot[]>('/rentals/favorites'),
+    addFavorite: (spotId: number) =>
+      request<{ spot_id: number }>(`/rentals/favorites/${spotId}`, { method: 'POST' }),
+    removeFavorite: (spotId: number) =>
+      request<{ spot_id: number }>(`/rentals/favorites/${spotId}`, { method: 'DELETE' }),
+    applications: () => request<RentalApplication[]>('/rentals/applications'),
+    apply: (spotId: number) =>
+      request<{ application_id: number; spot_id: number; status: string }>('/rentals/applications', {
+        method: 'POST',
+        body: JSON.stringify({ spot_id: spotId }),
+      }),
+    reviewApplication: (applicationId: number, status: 'APPROVED' | 'REJECTED') =>
+      request<{ application_id: number; status: string }>(
+        `/rentals/applications/${applicationId}`,
+        { method: 'PUT', body: JSON.stringify({ status }) }
+      ),
+    bills: () => request<RentalBill[]>('/rentals/bills'),
+    submitPayment: (billId: number, paymentReference: string) =>
+      request<{ bill_id: number }>(`/rentals/bills/${billId}/payment`, {
+        method: 'POST',
+        body: JSON.stringify({ payment_reference: paymentReference }),
+      }),
+    verifyPayment: (billId: number, status: 'PAID' | 'REJECTED') =>
+      request<{ bill_id: number; status: string }>(`/rentals/bills/${billId}/verify`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      }),
+    revenueSummary: () => request<RentalRevenueSummary>('/rentals/admin/summary'),
   },
 };

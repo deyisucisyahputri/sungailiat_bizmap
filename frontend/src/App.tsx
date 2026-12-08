@@ -4,15 +4,17 @@ import { AnalystPanelView } from './components/AnalystPanelView';
 import { AuthGateModal } from './components/AuthGateModal';
 import { AuthView } from './components/AuthView';
 import { BusinessMapView } from './components/BusinessMapView';
+import { CustomerDashboardView } from './components/CustomerDashboardView';
 import { FeasibilityModal } from './components/FeasibilityModal';
 import { HistoryView } from './components/HistoryView';
 import { HomeView } from './components/HomeView';
 import { LocationBrowserView } from './components/LocationBrowserView';
 import { Navbar, type PageTab } from './components/Navbar';
 import { RecommendationsView } from './components/RecommendationsView';
+import { TataKotaDashboardView } from './components/TataKotaDashboardView';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { api } from './services/api';
-import type { BusinessSpot, BusinessZone, LatLngPoint } from './types';
+import type { BusinessSpot, BusinessZone, LatLngPoint, User, UserRole } from './types';
 
 function BizMapAppShell() {
   const { user, isAuthenticated } = useAuth();
@@ -29,6 +31,7 @@ function BizMapAppShell() {
   const [pendingSpotId, setPendingSpotId] = useState<number | null>(null);
   const [focusPoint, setFocusPoint] = useState<LatLngPoint | null>(null);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [roleAccessNotice, setRoleAccessNotice] = useState<string | null>(null);
 
   const loadGeoData = useCallback(async () => {
     setLoadingGeo(true);
@@ -46,42 +49,44 @@ function BizMapAppShell() {
 
   useEffect(() => {
     loadGeoData();
-  }, [loadGeoData]);
+  }, [isAuthenticated, loadGeoData]);
+
+  const roleHomeTab: Record<UserRole, PageTab> = {
+    PELANGGAN: 'customer',
+    INVESTOR: 'recommendations',
+    ANALYST: 'analyst',
+    ADMIN: 'admin',
+    TATA_KOTA: 'city',
+  };
 
   // Proteksi rute berdasarkan peran pengguna
   const handleNavigate = (tab: PageTab) => {
+    const requiredRoles: Partial<Record<PageTab, UserRole[]>> = {
+      customer: ['PELANGGAN'],
+      recommendations: ['INVESTOR'],
+      history: ['INVESTOR', 'ANALYST', 'ADMIN'],
+      analyst: ['ANALYST'],
+      admin: ['ADMIN'],
+      city: ['TATA_KOTA'],
+    };
+    const allowedRoles = requiredRoles[tab];
+    if (allowedRoles && !user) {
+      setAuthInitialMode('login');
+      setAuthNotice('Silakan masuk atau daftar untuk membuka dasbor sesuai peran Anda.');
+      setAuthNoticeTone('info');
+      setActiveTab('auth');
+      return;
+    }
+    if (allowedRoles && user && !allowedRoles.includes(user.role)) {
+      setRoleAccessNotice(`Menu tersebut hanya dapat dibuka oleh peran yang berwenang.`);
+      setActiveTab(roleHomeTab[user.role]);
+      return;
+    }
+    setRoleAccessNotice(null);
     if (tab === 'auth') {
       setAuthInitialMode('login');
       setAuthNotice(null);
       setAuthNoticeTone('info');
-      setActiveTab('auth');
-      return;
-    }
-    if (tab === 'recommendations' && user?.role !== 'INVESTOR' && user?.role !== 'CUSTOMER') {
-      setAuthInitialMode('login');
-      setAuthNoticeTone('info');
-      setAuthNotice('Silakan masuk sebagai Pelanggan atau Investor untuk melihat rekomendasi lokasi.');
-      setActiveTab('auth');
-      return;
-    }
-    if (tab === 'analyst' && user?.role !== 'ANALYST') {
-      setAuthInitialMode('login');
-      setAuthNoticeTone('info');
-      setAuthNotice('Silakan masuk sebagai Analis untuk mengakses panel penilaian.');
-      setActiveTab('auth');
-      return;
-    }
-    if (tab === 'admin' && user?.role !== 'ADMIN') {
-      setAuthInitialMode('login');
-      setAuthNoticeTone('info');
-      setAuthNotice('Silakan masuk sebagai Admin Tata Kota untuk membuka dasbor admin.');
-      setActiveTab('auth');
-      return;
-    }
-    if (tab === 'history' && !isAuthenticated) {
-      setAuthInitialMode('login');
-      setAuthNoticeTone('info');
-      setAuthNotice('Silakan masuk terlebih dahulu untuk melihat riwayat evaluasi.');
       setActiveTab('auth');
       return;
     }
@@ -136,16 +141,18 @@ function BizMapAppShell() {
     setActiveTab('auth');
   };
 
-  const handleAuthSuccess = () => {
+  const handleAuthSuccess = (signedInUser: User) => {
     setAuthNotice(null);
     setAuthNoticeTone('info');
-    if (pendingSpotId) {
+    setRoleAccessNotice(null);
+    if (pendingSpotId && signedInUser.role === 'INVESTOR') {
       const targetId = pendingSpotId;
       setPendingSpotId(null);
       setActiveTab('map');
       setInspectingSpotId(targetId);
     } else {
-      setActiveTab('home');
+      setPendingSpotId(null);
+      setActiveTab(roleHomeTab[signedInUser.role]);
     }
   };
 
@@ -159,6 +166,13 @@ function BizMapAppShell() {
       <Navbar activeTab={activeTab} onNavigate={handleNavigate} onLogout={handleLogout} />
 
       <main className="flex-1 pt-16">
+        {roleAccessNotice && (
+          <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+              {roleAccessNotice}
+            </div>
+          </div>
+        )}
         {geoError && (
           <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6">
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
@@ -220,6 +234,17 @@ function BizMapAppShell() {
 
         {activeTab === 'history' && isAuthenticated && (
           <HistoryView zones={zones} refreshKey={historyRefreshKey} />
+        )}
+
+        {activeTab === 'customer' && user?.role === 'PELANGGAN' && (
+          <CustomerDashboardView
+            spots={spots}
+            onFocusOnMap={(spot) => handleFocusOnMap(spot.location)}
+          />
+        )}
+
+        {activeTab === 'city' && user?.role === 'TATA_KOTA' && (
+          <TataKotaDashboardView zones={zones} spots={spots} />
         )}
 
         {activeTab === 'analyst' && user?.role === 'ANALYST' && (

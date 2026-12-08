@@ -12,8 +12,9 @@ interface AuthContextValue {
     username: string;
     phone_number: string;
     password: string;
-    budget: number;
-    preferred_sector: string;
+    role: Extract<User['role'], 'PELANGGAN' | 'INVESTOR'>;
+    budget?: number;
+    preferred_sector?: string;
   }) => Promise<User>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -44,8 +45,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       username: string;
       phone_number: string;
       password: string;
-      budget: number;
-      preferred_sector: string;
+      role: Extract<User['role'], 'PELANGGAN' | 'INVESTOR'>;
+      budget?: number;
+      preferred_sector?: string;
     }) => {
       const result = await api.auth.register(payload);
       setAuthToken(result.token);

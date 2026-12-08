@@ -14,6 +14,7 @@ export async function getAllInvestors(_req, res, next) {
          u.role
        FROM investors i
        JOIN users u ON u.user_id = i.user_id
+       WHERE u.role = 'INVESTOR'
        ORDER BY i.investor_id ASC`
     );
     return sendSuccess(res, rows);
@@ -52,9 +53,14 @@ export async function createInvestor(req, res, next) {
     const budget = Number(req.body.budget);
     const preferredSector = String(req.body.preferred_sector).trim();
 
-    const userRows = await query('SELECT user_id FROM users WHERE user_id = ? LIMIT 1', [targetUserId]);
+    const userRows = await query('SELECT user_id, role FROM users WHERE user_id = ? LIMIT 1', [
+      targetUserId,
+    ]);
     if (userRows.length === 0) {
       return sendError(res, 'Pengguna terkait tidak ditemukan.', 404);
+    }
+    if (userRows[0].role !== 'INVESTOR') {
+      return sendError(res, 'Profil investasi hanya dapat dibuat untuk akun Pelaku Usaha.', 400);
     }
 
     const existing = await query('SELECT investor_id FROM investors WHERE user_id = ? LIMIT 1', [
@@ -96,12 +102,19 @@ export async function createInvestor(req, res, next) {
 export async function updateInvestor(req, res, next) {
   try {
     const investorId = Number(req.params.id);
-    const rows = await query('SELECT investor_id, user_id FROM investors WHERE investor_id = ? LIMIT 1', [
-      investorId,
-    ]);
+    const rows = await query(
+      `SELECT i.investor_id, i.user_id, u.role
+       FROM investors i
+       JOIN users u ON u.user_id = i.user_id
+       WHERE i.investor_id = ? LIMIT 1`,
+      [investorId]
+    );
 
     if (rows.length === 0) {
       return sendError(res, 'Profil investor tidak ditemukan.', 404);
+    }
+    if (rows[0].role !== 'INVESTOR') {
+      return sendError(res, 'Profil ini bukan milik akun Pelaku Usaha.', 400);
     }
 
     if (req.user.role !== 'ADMIN' && rows[0].user_id !== req.user.user_id) {

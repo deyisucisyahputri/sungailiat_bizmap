@@ -1,5 +1,6 @@
 import { assertEnum, buildPointWKT, ENUMS, query } from '../config/db.js';
 import { calculateFeasibilityScore, getFeasibilityCategory } from '../utils/feasibility.js';
+import { getKioskPricing } from '../utils/spatial.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 
 export async function getSessions(req, res, next) {
@@ -11,7 +12,7 @@ export async function getSessions(req, res, next) {
     const conditions = [];
     const params = [];
 
-    if (req.user.role === 'INVESTOR' || req.user.role === 'CUSTOMER') {
+    if (req.user.role === 'INVESTOR') {
       conditions.push('inv.user_id = ?');
       params.push(req.user.user_id);
     }
@@ -42,6 +43,7 @@ export async function getSessions(req, res, next) {
          bs.spot_id,
          bs.evaluation_date,
          bs.score,
+         bs.review_note,
          bs.status,
          s.spot_code,
          s.status AS spot_status,
@@ -150,10 +152,12 @@ export async function getRecommendations(req, res, next) {
       'SELECT investor_id, budget, preferred_sector FROM investors WHERE user_id = ? LIMIT 1',
       [req.user.user_id]
     );
+    if (invRows.length === 0) {
+      return sendError(res, 'Profil Pelaku Usaha belum tersedia. Hubungi Admin.', 400);
+    }
 
-    const preferredSector =
-      invRows[0]?.preferred_sector || String(req.query.preferred_sector || 'Kuliner').trim();
-    const budget = invRows[0]?.budget ? Number(invRows[0].budget) : null;
+    const preferredSector = invRows[0].preferred_sector;
+    const budget = Number(invRows[0].budget);
 
     const spotRows = await query(
       `SELECT
@@ -175,6 +179,7 @@ export async function getRecommendations(req, res, next) {
 
     const ranked = spotRows
       .map((row) => {
+        const pricing = getKioskPricing(row.spot_code, row.commercial_type);
         const feasibility = calculateFeasibilityScore({
           zoneCommercialType: row.commercial_type,
           preferredSector,
@@ -190,9 +195,12 @@ export async function getRecommendations(req, res, next) {
           zone_name: row.zone_name,
           commercial_type: row.commercial_type,
           target_market: row.target_market,
+          monthly_price: pricing.monthly_price,
+          yearly_price: pricing.yearly_price,
           feasibility,
         };
       })
+      .filter((spot) => spot.yearly_price <= budget)
       .sort((a, b) => b.feasibility.total_score - a.feasibility.total_score);
 
     return sendSuccess(res, {
@@ -274,6 +282,7 @@ export async function createSession(req, res, next) {
     const [created] = await query(
       `SELECT
          bs.session_id, bs.user_id, bs.investor_id, bs.spot_id, bs.evaluation_date, bs.score, bs.status,
+         bs.review_note,
          s.spot_code, z.zone_name, z.commercial_type
        FROM business_sessions bs
        JOIN business_spots s ON s.spot_id = bs.spot_id
@@ -318,17 +327,18 @@ export async function updateSession(req, res, next) {
     if (!Number.isFinite(score) || score < 0 || score > 100) {
       return sendError(res, 'Skor kelayakan harus berada di antara 0 hingga 100.', 400);
     }
+    const reviewNote = String(req.body.review_note || '').trim();
 
     const reviewerId = req.user.role === 'ANALYST' ? req.user.user_id : req.body.user_id || req.user.user_id;
 
     await query(
-      'UPDATE business_sessions SET user_id = ?, score = ?, status = ? WHERE session_id = ?',
-      [reviewerId, Number(score.toFixed(2)), status, sessionId]
+      'UPDATE business_sessions SET user_id = ?, score = ?, review_note = ?, status = ? WHERE session_id = ?',
+      [reviewerId, Number(score.toFixed(2)), reviewNote || null, status, sessionId]
     );
 
     const [updated] = await query(
       `SELECT
-         bs.session_id, bs.user_id, bs.investor_id, bs.spot_id, bs.evaluation_date, bs.score, bs.status,
+         bs.session_id, bs.user_id, bs.investor_id, bs.spot_id, bs.evaluation_date, bs.score, bs.review_note, bs.status,
          s.spot_code, z.zone_name, an_u.full_name AS analyst_name
        FROM business_sessions bs
        JOIN business_spots s ON s.spot_id = bs.spot_id
