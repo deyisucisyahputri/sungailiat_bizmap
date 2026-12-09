@@ -94,7 +94,7 @@ export async function getFeasibilityPreview(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        WHERE s.spot_id = ?
          AND s.status <> 'INACTIVE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP
@@ -179,7 +179,7 @@ export async function getRecommendations(req, res, next) {
        FROM business_spots s
        JOIN business_zones z ON z.zone_id = s.zone_id
        WHERE s.status = 'AVAILABLE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP
@@ -258,7 +258,7 @@ export async function createSession(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        WHERE s.spot_id = ?
          AND s.status <> 'INACTIVE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP

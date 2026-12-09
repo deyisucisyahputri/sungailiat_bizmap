@@ -101,6 +101,7 @@ export interface BusinessSpot {
 
 export interface OwnedBusinessSpot extends BusinessSpot {
   spot_status: SpotStatus;
+  requires_listing_fee: number;
   rental_applications: number;
   pending_reviews: number;
   active_rentals: number;

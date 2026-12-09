@@ -51,6 +51,7 @@ export async function getMyOwnedSpots(req, res, next) {
     const rows = await query(
       `SELECT s.spot_id, s.zone_id, s.spot_code, s.name, s.address,
               s.price, s.size, s.description, s.status AS spot_status,
+              s.requires_listing_fee,
               ST_X(s.location) AS lat, ST_Y(s.location) AS lng,
               z.zone_name, z.commercial_type, z.target_market,
               s.owner_user_id,

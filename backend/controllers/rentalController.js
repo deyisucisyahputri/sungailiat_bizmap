@@ -81,7 +81,7 @@ export async function listFavorites(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        WHERE f.user_id = ?
          AND s.status <> 'INACTIVE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP
@@ -101,7 +101,7 @@ export async function addFavorite(req, res, next) {
     const rows = await query(
       `SELECT s.spot_id FROM business_spots s
        WHERE s.spot_id = ? AND s.status <> 'INACTIVE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP
@@ -174,7 +174,7 @@ export async function createRentalApplication(req, res, next) {
     const [spotRows] = await connection.execute(
       `SELECT s.spot_id, s.status FROM business_spots s
        WHERE s.spot_id = ? AND s.status <> 'INACTIVE'
-         AND (s.owner_user_id IS NULL OR EXISTS (
+         AND (s.requires_listing_fee = 0 OR EXISTS (
            SELECT 1 FROM application_subscriptions a
            WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
              AND a.ends_at > CURRENT_TIMESTAMP

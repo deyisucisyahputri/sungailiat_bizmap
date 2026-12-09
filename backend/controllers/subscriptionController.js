@@ -63,6 +63,7 @@ export async function getMySubscription(req, res, next) {
        JOIN application_subscriptions a ON a.spot_id = s.spot_id
        SET s.status = 'INACTIVE'
        WHERE a.user_id = ? AND a.status = 'EXPIRED' AND s.status = 'AVAILABLE'
+         AND s.requires_listing_fee = 1
          AND NOT EXISTS (
            SELECT 1 FROM application_subscriptions active
            WHERE active.spot_id = s.spot_id AND active.status = 'ACTIVE'
@@ -117,7 +118,7 @@ export async function createSubscriptionCheckout(req, res, next) {
     await connection.beginTransaction();
     transactionStarted = true;
     const [spots] = await connection.execute(
-      'SELECT spot_id, name FROM business_spots WHERE spot_id = ? AND owner_user_id = ? FOR UPDATE',
+      'SELECT spot_id, name, requires_listing_fee FROM business_spots WHERE spot_id = ? AND owner_user_id = ? FOR UPDATE',
       [spotId, req.user.user_id]
     );
     if (spots.length === 0) {
@@ -126,6 +127,13 @@ export async function createSubscriptionCheckout(req, res, next) {
       connection.release();
       connection = null;
       return sendError(res, 'Lapak tidak ditemukan atau bukan milik Anda.', 404);
+    }
+    if (Number(spots[0].requires_listing_fee) !== 1) {
+      await connection.rollback();
+      transactionStarted = false;
+      connection.release();
+      connection = null;
+      return sendError(res, 'Lapak ini tidak memerlukan biaya tayang.', 409);
     }
     const [existingSubscriptions] = await connection.execute(
       `SELECT subscription_id, status FROM application_subscriptions

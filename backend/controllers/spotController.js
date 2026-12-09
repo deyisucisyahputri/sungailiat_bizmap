@@ -3,11 +3,11 @@ import { calculateFeasibilityScore } from '../utils/feasibility.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 import { formatSpotRow, getSuggestedMonthlyPrice } from '../utils/spatial.js';
 
-const activeListingSubscription = `EXISTS (
+const listingFeeCovered = `(s.requires_listing_fee = 0 OR EXISTS (
   SELECT 1 FROM application_subscriptions a
   WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
     AND a.ends_at > CURRENT_TIMESTAMP
-)`;
+))`;
 
 export async function getSuggestedSpotPrice(req, res, next) {
   try {
@@ -61,12 +61,12 @@ export async function getAllSpots(req, res, next) {
     }
     if (req.user?.role === 'INVESTOR') {
       conditions.push(`((s.status <> 'INACTIVE' AND
-        (s.owner_user_id IS NULL OR ${activeListingSubscription}))
+        ${listingFeeCovered})
         OR s.owner_user_id = ?)`);
       params.push(req.user.user_id);
     } else if (req.user?.role !== 'ADMIN') {
       conditions.push(`s.status <> 'INACTIVE' AND
-        (s.owner_user_id IS NULL OR ${activeListingSubscription})`);
+        ${listingFeeCovered}`);
     }
     if (commercialType) {
       conditions.push('z.commercial_type = ?');
@@ -150,7 +150,7 @@ export async function getNearestSpots(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        LEFT JOIN users owner ON owner.user_id = s.owner_user_id
        WHERE s.status = 'AVAILABLE'
-         AND (s.owner_user_id IS NULL OR ${activeListingSubscription})
+         AND ${listingFeeCovered}
        ORDER BY distance_meters ASC
        LIMIT ${limitVal}`,
       [pointWKT]
@@ -198,7 +198,7 @@ export async function getSpotById(req, res, next) {
            ? = 'ADMIN'
            OR (s.owner_user_id = ? AND ? = 'INVESTOR')
            OR (s.status <> 'INACTIVE'
-             AND (s.owner_user_id IS NULL OR ${activeListingSubscription}))
+             AND ${listingFeeCovered})
          )
        LIMIT 1`,
       [spotId, req.user?.role || '', req.user?.user_id || null, req.user?.role || '']
@@ -312,11 +312,12 @@ export async function createSpot(req, res, next) {
 
     const result = await query(
       `INSERT INTO business_spots
-         (zone_id, owner_user_id, spot_code, name, address, price, size, description, status, location)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ST_GeomFromText(?, 4326))`,
+         (zone_id, owner_user_id, requires_listing_fee, spot_code, name, address, price, size, description, status, location)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_GeomFromText(?, 4326))`,
       [
         zoneId,
         isOwner ? req.user.user_id : null,
+        isOwner ? 1 : 0,
         spotCode,
         name,
         address,
@@ -351,7 +352,7 @@ export async function updateSpot(req, res, next) {
   try {
     const spotId = Number(req.params.id);
     const existing = await query(
-      'SELECT spot_id, owner_user_id, status FROM business_spots WHERE spot_id = ? LIMIT 1',
+      'SELECT spot_id, owner_user_id, status, requires_listing_fee FROM business_spots WHERE spot_id = ? LIMIT 1',
       [spotId]
     );
     if (existing.length === 0) {
@@ -373,7 +374,11 @@ export async function updateSpot(req, res, next) {
     ) {
       return sendError(res, 'Pemilik hanya dapat mengaktifkan atau menonaktifkan tempat.', 403);
     }
-    if (req.user.role === 'INVESTOR' && requestedStatus === 'AVAILABLE') {
+    if (
+      req.user.role === 'INVESTOR' &&
+      requestedStatus === 'AVAILABLE' &&
+      Number(existing[0].requires_listing_fee) === 1
+    ) {
       const activeSubscriptions = await query(
         `SELECT subscription_id FROM application_subscriptions
          WHERE spot_id = ? AND user_id = ? AND status = 'ACTIVE'
@@ -465,7 +470,7 @@ export async function updateSpotProperty(req, res, next) {
 
     if (req.user.role === 'INVESTOR') {
       const ownerRows = await query(
-        'SELECT spot_id, status FROM business_spots WHERE spot_id = ? AND owner_user_id = ? LIMIT 1',
+        'SELECT spot_id, status, requires_listing_fee FROM business_spots WHERE spot_id = ? AND owner_user_id = ? LIMIT 1',
         [spotId, req.user.user_id]
       );
       if (ownerRows.length === 0) {
@@ -479,7 +484,7 @@ export async function updateSpotProperty(req, res, next) {
       ) {
         return sendError(res, 'Pemilik hanya dapat mengaktifkan atau menonaktifkan tempat.', 403);
       }
-      if (req.body.status === 'AVAILABLE') {
+      if (req.body.status === 'AVAILABLE' && Number(ownerRows[0].requires_listing_fee) === 1) {
         const activeSubscriptions = await query(
           `SELECT subscription_id FROM application_subscriptions
            WHERE spot_id = ? AND user_id = ? AND status = 'ACTIVE'

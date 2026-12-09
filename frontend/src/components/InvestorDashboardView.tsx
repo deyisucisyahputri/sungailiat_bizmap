@@ -408,9 +408,13 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
               <div className="space-y-3">
                 {spots.map((spot) => {
                   const listingSubscription = subscriptionBySpot.get(spot.spot_id);
-                  const listingActive = listingSubscription?.status === 'ACTIVE';
-                  const pendingPayment =
-                    listingSubscription?.status === 'PENDING' || checkoutUrl?.spotId === spot.spot_id;
+                  const listingFeeRequired = Boolean(spot.requires_listing_fee);
+                  const listingActive =
+                    !listingFeeRequired || listingSubscription?.status === 'ACTIVE';
+                  const pendingPayment = listingFeeRequired && (
+                    listingSubscription?.status === 'PENDING' ||
+                    checkoutUrl?.spotId === spot.spot_id
+                  );
                   const listingPaymentUrl =
                     listingSubscription?.redirect_url ||
                     (checkoutUrl?.spotId === spot.spot_id ? checkoutUrl.url : null);
@@ -425,8 +429,10 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
                       <SpotStatusBadge status={spot.spot_status} />
                     </div>
                     <p className={`mt-2 text-xs font-semibold ${listingActive ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {listingActive
-                        ? `Biaya tayang ${listingSubscription?.billing_period === 'YEARLY' ? 'tahunan' : 'bulanan'} aktif sampai ${formatDateId(listingSubscription.ends_at || '')}`
+                      {listingActive && listingFeeRequired
+                        ? `Biaya tayang ${listingSubscription?.billing_period === 'YEARLY' ? 'tahunan' : 'bulanan'} aktif sampai ${formatDateId(listingSubscription?.ends_at || '')}`
+                        : listingActive
+                          ? 'Lapak lama tetap tayang dan tidak dikenakan biaya baru.'
                         : pendingPayment
                           ? 'Pembayaran biaya tayang sedang menunggu.'
                           : 'Lapak belum ditayangkan. Selesaikan pembayaran biaya tayang.'}
