@@ -367,6 +367,7 @@ export const api = {
       }),
     mine: () => request<ApplicationSubscription[]>('/subscriptions/me'),
     checkout: (body: {
+      spot_id: number;
       billing_period: SubscriptionBillingPeriod;
       payment_method: SubscriptionPaymentMethod;
     }) =>

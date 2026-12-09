@@ -58,13 +58,26 @@ export async function getMySubscription(req, res, next) {
        WHERE user_id = ? AND status = 'ACTIVE' AND ends_at <= CURRENT_TIMESTAMP`,
       [req.user.user_id]
     );
+    await query(
+      `UPDATE business_spots s
+       JOIN application_subscriptions a ON a.spot_id = s.spot_id
+       SET s.status = 'INACTIVE'
+       WHERE a.user_id = ? AND a.status = 'EXPIRED' AND s.status = 'AVAILABLE'
+         AND NOT EXISTS (
+           SELECT 1 FROM application_subscriptions active
+           WHERE active.spot_id = s.spot_id AND active.status = 'ACTIVE'
+             AND active.ends_at > CURRENT_TIMESTAMP
+         )`,
+      [req.user.user_id]
+    );
     const rows = await query(
-      `SELECT subscription_id, billing_period, amount, order_id, payment_method,
-              status, redirect_url, starts_at, ends_at, created_at
-       FROM application_subscriptions
-       WHERE user_id = ?
-       ORDER BY created_at DESC, subscription_id DESC
-       LIMIT 5`,
+      `SELECT a.subscription_id, a.spot_id, s.name AS spot_name,
+              a.billing_period, a.amount, a.order_id, a.payment_method,
+              a.status, a.redirect_url, a.starts_at, a.ends_at, a.created_at
+       FROM application_subscriptions a
+       LEFT JOIN business_spots s ON s.spot_id = a.spot_id
+       WHERE a.user_id = ?
+       ORDER BY a.created_at DESC, a.subscription_id DESC`,
       [req.user.user_id]
     );
     return sendSuccess(res, rows);
@@ -76,7 +89,9 @@ export async function getMySubscription(req, res, next) {
 export async function createSubscriptionCheckout(req, res, next) {
   let connection;
   let subscriptionId;
+  let transactionStarted = false;
   try {
+    const spotId = Number(req.body.spot_id);
     const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
     if (!serverKey) {
       return sendError(res, 'Gateway Midtrans belum dikonfigurasi. Admin perlu mengatur MIDTRANS_SERVER_KEY.', 503);
@@ -99,13 +114,45 @@ export async function createSubscriptionCheckout(req, res, next) {
 
     const orderId = `SBM-${req.user.user_id}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     connection = await pool.getConnection();
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [spots] = await connection.execute(
+      'SELECT spot_id, name FROM business_spots WHERE spot_id = ? AND owner_user_id = ? FOR UPDATE',
+      [spotId, req.user.user_id]
+    );
+    if (spots.length === 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      connection.release();
+      connection = null;
+      return sendError(res, 'Lapak tidak ditemukan atau bukan milik Anda.', 404);
+    }
+    const [existingSubscriptions] = await connection.execute(
+      `SELECT subscription_id, status FROM application_subscriptions
+       WHERE spot_id = ? AND status IN ('ACTIVE', 'PENDING')
+         AND (status = 'PENDING' OR ends_at > CURRENT_TIMESTAMP)
+       LIMIT 1`,
+      [spotId]
+    );
+    if (existingSubscriptions.length > 0) {
+      await connection.rollback();
+      transactionStarted = false;
+      connection.release();
+      connection = null;
+      const message = existingSubscriptions[0].status === 'ACTIVE'
+        ? 'Lapak ini sudah memiliki biaya tayang yang aktif.'
+        : 'Pembayaran lapak ini masih menunggu. Lanjutkan pembayaran yang sudah dibuat.';
+      return sendError(res, message, 409);
+    }
     const [inserted] = await connection.execute(
       `INSERT INTO application_subscriptions
-        (user_id, billing_period, amount, order_id, payment_method, status)
-       VALUES (?, ?, ?, ?, ?, 'PENDING')`,
-      [req.user.user_id, billingPeriod, amount, orderId, paymentMethod]
+        (user_id, spot_id, billing_period, amount, order_id, payment_method, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'PENDING')`,
+      [req.user.user_id, spotId, billingPeriod, amount, orderId, paymentMethod]
     );
     subscriptionId = inserted.insertId;
+    await connection.commit();
+    transactionStarted = false;
     connection.release();
     connection = null;
 
@@ -128,7 +175,7 @@ export async function createSubscriptionCheckout(req, res, next) {
             id: `bizmap-${billingPeriod.toLowerCase()}-fee`,
             price: amount,
             quantity: 1,
-            name: `Biaya aplikasi ${billingPeriod === 'MONTHLY' ? 'bulanan' : 'tahunan'}`,
+            name: `Biaya tayang ${billingPeriod === 'MONTHLY' ? 'bulanan' : 'tahunan'}: ${spots[0].name}`.slice(0, 50),
           },
         ],
         enabled_payments: enabledPayments(paymentMethod),
@@ -161,7 +208,10 @@ export async function createSubscriptionCheckout(req, res, next) {
       payment_method: paymentMethod,
     }, 'Transaksi Midtrans berhasil dibuat', 201);
   } catch (err) {
-    if (connection) connection.release();
+    if (connection) {
+      if (transactionStarted) await connection.rollback();
+      connection.release();
+    }
     if (subscriptionId) {
       await query(
         `UPDATE application_subscriptions SET status = 'FAILED' WHERE subscription_id = ?`,
@@ -203,7 +253,7 @@ export async function handleMidtransNotification(req, res, next) {
     connection = await pool.getConnection();
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      `SELECT subscription_id, status, billing_period, amount
+      `SELECT subscription_id, spot_id, user_id, status, billing_period, amount
        FROM application_subscriptions WHERE order_id = ? FOR UPDATE`,
       [orderId]
     );
@@ -227,6 +277,12 @@ export async function handleMidtransNotification(req, res, next) {
              transaction_id = ?
          WHERE order_id = ?`,
         [months, req.body.transaction_id || null, orderId]
+      );
+      await connection.execute(
+        `UPDATE business_spots
+         SET status = 'AVAILABLE'
+         WHERE spot_id = ? AND owner_user_id = ? AND status = 'INACTIVE'`,
+        [rows[0].spot_id, rows[0].user_id]
       );
     } else if (['deny', 'cancel', 'expire', 'failure'].includes(transactionStatus)) {
       await connection.execute(

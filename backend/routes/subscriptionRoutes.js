@@ -31,6 +31,7 @@ router.post(
   authenticate,
   authorizeRoles('INVESTOR'),
   [
+    body('spot_id').isInt({ min: 1 }),
     body('billing_period').isIn(['MONTHLY', 'YEARLY']),
     body('payment_method').isIn(['DEBIT', 'CREDIT', 'QRIS']),
     handleValidationErrors,

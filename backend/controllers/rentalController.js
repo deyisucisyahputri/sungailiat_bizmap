@@ -80,6 +80,12 @@ export async function listFavorites(req, res, next) {
        JOIN business_spots s ON s.spot_id = f.spot_id
        JOIN business_zones z ON z.zone_id = s.zone_id
        WHERE f.user_id = ?
+         AND s.status <> 'INACTIVE'
+         AND (s.owner_user_id IS NULL OR EXISTS (
+           SELECT 1 FROM application_subscriptions a
+           WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
+             AND a.ends_at > CURRENT_TIMESTAMP
+         ))
        ORDER BY f.created_at DESC`,
       [req.user.user_id]
     );
@@ -92,7 +98,17 @@ export async function listFavorites(req, res, next) {
 export async function addFavorite(req, res, next) {
   try {
     const spotId = Number(req.params.spot_id);
-    const rows = await query('SELECT spot_id FROM business_spots WHERE spot_id = ? LIMIT 1', [spotId]);
+    const rows = await query(
+      `SELECT s.spot_id FROM business_spots s
+       WHERE s.spot_id = ? AND s.status <> 'INACTIVE'
+         AND (s.owner_user_id IS NULL OR EXISTS (
+           SELECT 1 FROM application_subscriptions a
+           WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
+             AND a.ends_at > CURRENT_TIMESTAMP
+         ))
+       LIMIT 1`,
+      [spotId]
+    );
     if (rows.length === 0) return sendError(res, 'Kios atau lapak tidak ditemukan.', 404);
 
     await query(
@@ -156,7 +172,14 @@ export async function createRentalApplication(req, res, next) {
     await connection.beginTransaction();
     transactionStarted = true;
     const [spotRows] = await connection.execute(
-      'SELECT spot_id, status FROM business_spots WHERE spot_id = ? FOR UPDATE',
+      `SELECT s.spot_id, s.status FROM business_spots s
+       WHERE s.spot_id = ? AND s.status <> 'INACTIVE'
+         AND (s.owner_user_id IS NULL OR EXISTS (
+           SELECT 1 FROM application_subscriptions a
+           WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
+             AND a.ends_at > CURRENT_TIMESTAMP
+         ))
+       FOR UPDATE`,
       [spotId]
     );
     if (spotRows.length === 0) {

@@ -3,6 +3,12 @@ import { calculateFeasibilityScore } from '../utils/feasibility.js';
 import { sendError, sendSuccess } from '../utils/response.js';
 import { formatSpotRow, getSuggestedMonthlyPrice } from '../utils/spatial.js';
 
+const activeListingSubscription = `EXISTS (
+  SELECT 1 FROM application_subscriptions a
+  WHERE a.spot_id = s.spot_id AND a.status = 'ACTIVE'
+    AND a.ends_at > CURRENT_TIMESTAMP
+)`;
+
 export async function getSuggestedSpotPrice(req, res, next) {
   try {
     const lat = Number(req.query.lat);
@@ -54,10 +60,13 @@ export async function getAllSpots(req, res, next) {
       params.push(status);
     }
     if (req.user?.role === 'INVESTOR') {
-      conditions.push("(s.status <> 'INACTIVE' OR s.owner_user_id = ?)");
+      conditions.push(`((s.status <> 'INACTIVE' AND
+        (s.owner_user_id IS NULL OR ${activeListingSubscription}))
+        OR s.owner_user_id = ?)`);
       params.push(req.user.user_id);
     } else if (req.user?.role !== 'ADMIN') {
-      conditions.push("s.status <> 'INACTIVE'");
+      conditions.push(`s.status <> 'INACTIVE' AND
+        (s.owner_user_id IS NULL OR ${activeListingSubscription})`);
     }
     if (commercialType) {
       conditions.push('z.commercial_type = ?');
@@ -141,6 +150,7 @@ export async function getNearestSpots(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        LEFT JOIN users owner ON owner.user_id = s.owner_user_id
        WHERE s.status = 'AVAILABLE'
+         AND (s.owner_user_id IS NULL OR ${activeListingSubscription})
        ORDER BY distance_meters ASC
        LIMIT ${limitVal}`,
       [pointWKT]
@@ -184,8 +194,14 @@ export async function getSpotById(req, res, next) {
        JOIN business_zones z ON z.zone_id = s.zone_id
        LEFT JOIN users owner ON owner.user_id = s.owner_user_id
        WHERE s.spot_id = ?
+         AND (
+           ? = 'ADMIN'
+           OR (s.owner_user_id = ? AND ? = 'INVESTOR')
+           OR (s.status <> 'INACTIVE'
+             AND (s.owner_user_id IS NULL OR ${activeListingSubscription}))
+         )
        LIMIT 1`,
-      [spotId]
+      [spotId, req.user?.role || '', req.user?.user_id || null, req.user?.role || '']
     );
 
     if (rows.length === 0) {
@@ -249,7 +265,7 @@ export async function createSpot(req, res, next) {
     const spotCode = String(req.body.spot_code).trim().toUpperCase();
     const isOwner = req.user.role === 'INVESTOR';
     const status = isOwner
-      ? 'AVAILABLE'
+      ? 'INACTIVE'
       : assertEnum(
           String(req.body.status || 'AVAILABLE').trim().toUpperCase(),
           ENUMS.SPOT_STATUSES,
@@ -352,9 +368,22 @@ export async function updateSpot(req, res, next) {
     if (
       req.user.role === 'INVESTOR' &&
       requestedStatus !== existing[0].status &&
-      (existing[0].status !== 'AVAILABLE' || !['AVAILABLE', 'INACTIVE'].includes(requestedStatus))
+      (!['AVAILABLE', 'INACTIVE'].includes(existing[0].status) ||
+        !['AVAILABLE', 'INACTIVE'].includes(requestedStatus))
     ) {
       return sendError(res, 'Pemilik hanya dapat mengaktifkan atau menonaktifkan tempat.', 403);
+    }
+    if (req.user.role === 'INVESTOR' && requestedStatus === 'AVAILABLE') {
+      const activeSubscriptions = await query(
+        `SELECT subscription_id FROM application_subscriptions
+         WHERE spot_id = ? AND user_id = ? AND status = 'ACTIVE'
+           AND ends_at > CURRENT_TIMESTAMP
+         LIMIT 1`,
+        [spotId, req.user.user_id]
+      );
+      if (activeSubscriptions.length === 0) {
+        return sendError(res, 'Bayar biaya tayang lapak ini sebelum mengaktifkannya.', 403);
+      }
     }
     const pointWKT = buildPointWKT(req.body.lat, req.body.lng);
     const name = req.body.name === undefined ? null : String(req.body.name).trim() || null;
@@ -445,9 +474,22 @@ export async function updateSpotProperty(req, res, next) {
       if (
         req.body.status !== undefined &&
         req.body.status !== ownerRows[0].status &&
-        (ownerRows[0].status !== 'AVAILABLE' || !['AVAILABLE', 'INACTIVE'].includes(req.body.status))
+        (!['AVAILABLE', 'INACTIVE'].includes(ownerRows[0].status) ||
+          !['AVAILABLE', 'INACTIVE'].includes(req.body.status))
       ) {
         return sendError(res, 'Pemilik hanya dapat mengaktifkan atau menonaktifkan tempat.', 403);
+      }
+      if (req.body.status === 'AVAILABLE') {
+        const activeSubscriptions = await query(
+          `SELECT subscription_id FROM application_subscriptions
+           WHERE spot_id = ? AND user_id = ? AND status = 'ACTIVE'
+             AND ends_at > CURRENT_TIMESTAMP
+           LIMIT 1`,
+          [spotId, req.user.user_id]
+        );
+        if (activeSubscriptions.length === 0) {
+          return sendError(res, 'Bayar biaya tayang lapak ini sebelum mengaktifkannya.', 403);
+        }
       }
     } else {
       const spotRows = await query('SELECT spot_id FROM business_spots WHERE spot_id = ? LIMIT 1', [spotId]);

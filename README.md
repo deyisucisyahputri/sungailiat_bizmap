@@ -42,7 +42,8 @@ sungailiat_bizmap/
 │   │   ├── schema.sql                # Skema MySQL 8.4 (5 tabel inti + user_credentials)
 │   │   ├── seed.sql                  # Data awal zona, tempat, pengguna, kredensial, sesi
 │   │   ├── migration_roles.sql       # Tabel sewa dan favorit
-│   │   └── migration_owner_roles.sql # Peran baru, pemilik tempat, pembayaran, biaya aplikasi
+│   │   ├── migration_owner_roles.sql # Peran baru, pemilik tempat, pembayaran, biaya aplikasi
+│   │   └── migration_listing_fees.sql # Biaya tayang bulanan/tahunan per lapak
 │   ├── middleware/
 │   │   ├── auth.js                   # Verifikasi JWT & otorisasi berbasis peran
 │   │   └── errorHandler.js           # Validasi input & global error handler
@@ -112,6 +113,7 @@ sungailiat_bizmap/
    2. `backend/database/seed.sql` mengisi data awal.
    3. `backend/database/migration_roles.sql` membuat tabel sewa dan favorit.
    4. `backend/database/migration_owner_roles.sql` menjalankan migrasi peran, kepemilikan tempat, pembayaran, dan akun demo Tata Kota. **Jalankan sekali saja.**
+   5. `backend/database/migration_listing_fees.sql` menghubungkan biaya tayang dengan lapak. **Jalankan sekali saja.**
 
 Jangan mengedit atau mengimpor ulang dump SQL asli untuk menerapkan perubahan peran; gunakan file migrasi.
 
@@ -204,13 +206,15 @@ sehingga kolom asli tabel `users` tidak diubah.
 4. Pelaku Usaha membayar. Setelah Admin memverifikasi pembayaran, sewa aktif dan tempat menjadi `OCCUPIED`.
 5. Pengajuan dikunci dalam transaksi database untuk mencegah penyewaan ganda.
 
-### Biaya aplikasi dan pembayaran
+### Biaya tayang lapak dan pembayaran
 
-Fee aplikasi bulanan/tahunan ditetapkan Admin. Pengguna memilih periode dan kanal
-(Debit/online banking, Kredit, atau QRIS). Checkout dan notifikasi memerlukan kredensial
-Midtrans di environment backend; **jangan menaruh kunci gateway di frontend atau
-mengirimkannya ke repositori.** Nilai awal dari migrasi: **Rp300.000/bulan** dan
-**Rp1.000.000/tahun**, dapat diubah Admin lewat menu Biaya Aplikasi.
+Admin menetapkan tarif bulanan dan tahunan lewat menu Biaya Aplikasi. Pemilik memilih
+periode dan kanal pembayaran (Debit/online banking, Kredit, atau QRIS) untuk setiap
+lapak. Lapak baru menjadi draf dan baru tampil setelah pembayaran Midtrans terkonfirmasi;
+lapak otomatis disembunyikan saat masa tayangnya berakhir. Checkout dan notifikasi
+memerlukan kredensial Midtrans di environment backend; **jangan menaruh kunci gateway
+di frontend atau mengirimkannya ke repositori.** Tarif awal kosong dan harus ditetapkan
+Admin sebelum pemilik dapat membayar.
 
 ---
 

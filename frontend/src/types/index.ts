@@ -206,6 +206,8 @@ export interface ApplicationFeeSettings {
 
 export interface ApplicationSubscription {
   subscription_id: number;
+  spot_id: number | null;
+  spot_name?: string | null;
   billing_period: SubscriptionBillingPeriod;
   amount: number;
   order_id: string;

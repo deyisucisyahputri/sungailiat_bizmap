@@ -49,7 +49,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
   const [priceEdited, setPriceEdited] = useState(false);
   const [billingPeriod, setBillingPeriod] = useState<SubscriptionBillingPeriod>('MONTHLY');
   const [paymentMethod, setPaymentMethod] = useState<SubscriptionPaymentMethod>('QRIS');
-  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [checkoutUrl, setCheckoutUrl] = useState<{ spotId: number; url: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -93,6 +93,15 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
   }, [loadDashboard]);
 
   useEffect(() => {
+    const refreshAfterPayment = () => {
+      void loadDashboard();
+      onDataChanged();
+    };
+    window.addEventListener('focus', refreshAfterPayment);
+    return () => window.removeEventListener('focus', refreshAfterPayment);
+  }, [loadDashboard, onDataChanged]);
+
+  useEffect(() => {
     if (zones.length > 0 && !zones.some((zone) => zone.zone_id === selectedZoneId)) {
       setSelectedZoneId(zones[0].zone_id);
     }
@@ -126,10 +135,15 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
     };
   }, [pickedPoint, size, priceEdited]);
 
-  const activeSubscription = useMemo(
-    () => subscriptions?.find((item) => item.status === 'ACTIVE'),
-    [subscriptions]
-  );
+  const subscriptionBySpot = useMemo(() => {
+    const latestBySpot = new Map<number, ApplicationSubscription>();
+    for (const subscription of subscriptions || []) {
+      if (subscription.spot_id !== null && !latestBySpot.has(subscription.spot_id)) {
+        latestBySpot.set(subscription.spot_id, subscription);
+      }
+    }
+    return latestBySpot;
+  }, [subscriptions]);
   const feeAmount =
     billingPeriod === 'MONTHLY' ? fees?.monthly_amount || 0 : fees?.yearly_amount || 0;
 
@@ -172,7 +186,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
     const body = {
       zone_id: selectedZoneId,
       spot_code: editingSpot?.spot_code || `OWN-${Date.now().toString(36).toUpperCase()}`,
-      status: editingSpot?.spot_status || ('AVAILABLE' as SpotStatus),
+      status: editingSpot?.spot_status || ('INACTIVE' as SpotStatus),
       lat: pickedPoint.lat,
       lng: pickedPoint.lng,
       name: name.trim(),
@@ -187,7 +201,7 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
         setMessage('Tempat milik Anda berhasil diperbarui.');
       } else {
         await api.spots.create(body);
-        setMessage('Tempat berhasil didaftarkan dengan status tersedia.');
+        setMessage('Draf lapak berhasil dibuat. Bayar biaya tayang pada kartu lapak agar dapat ditampilkan.');
       }
       resetSpotForm();
       await loadDashboard();
@@ -232,17 +246,18 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
     }
   };
 
-  const startCheckout = async () => {
-    setBusyKey('subscription');
+  const startCheckout = async (spotId: number) => {
+    setBusyKey(`subscription-${spotId}`);
     setError(null);
     setMessage(null);
     try {
       const checkout = await api.subscriptions.checkout({
+        spot_id: spotId,
         billing_period: billingPeriod,
         payment_method: paymentMethod,
       });
-      setCheckoutUrl(checkout.redirect_url);
-      setMessage(`Tagihan ${formatRupiah(checkout.amount)} dibuat. Selesaikan pembayaran di tab Midtrans.`);
+      setCheckoutUrl({ spotId, url: checkout.redirect_url });
+      setMessage(`Tagihan biaya tayang ${formatRupiah(checkout.amount)} dibuat. Selesaikan pembayaran di Midtrans.`);
       await loadDashboard();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memulai pembayaran biaya aplikasi.');
@@ -268,17 +283,13 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-[#0A1F44]">Biaya aplikasi pemilik tempat</h2>
+            <h2 className="text-lg font-bold text-[#0A1F44]">Biaya tayang lapak</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Tarif ditetapkan Admin. Pembayaran diproses melalui Midtrans.
+              Tarif bulanan dan tahunan ditetapkan Admin. Bayar untuk setiap lapak yang ingin ditampilkan; pembayaran diproses melalui Midtrans.
             </p>
-            {activeSubscription ? (
-              <p className="mt-2 text-sm font-semibold text-emerald-700">
-                Status aktif sampai {formatDateId(activeSubscription.ends_at || '')}
-              </p>
-            ) : (
-              <p className="mt-2 text-sm text-amber-700">Belum ada langganan aktif.</p>
-            )}
+            <p className="mt-2 text-sm text-slate-600">
+              Bulanan: {formatRupiah(fees?.monthly_amount || 0)} · Tahunan: {formatRupiah(fees?.yearly_amount || 0)}
+            </p>
           </div>
           <button type="button" onClick={loadDashboard} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-[#0A1F44]">
             <RefreshCw className="h-4 w-4" /> Muat ulang
@@ -301,27 +312,20 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
             </select>
           </label>
           <div className="flex items-end md:col-span-2">
-            <button type="button" onClick={startCheckout} disabled={busyKey === 'subscription' || feeAmount <= 0} className="h-11 w-full rounded-lg bg-[#0A1F44] px-4 text-sm font-semibold text-white hover:bg-[#132f63] disabled:cursor-not-allowed disabled:opacity-50">
-              {busyKey === 'subscription' ? 'Menyiapkan pembayaran...' : 'Bayar biaya aplikasi'}
-            </button>
+            <p className="text-sm text-slate-600">Pilih lapak di bawah untuk membuat pembayarannya.</p>
           </div>
         </div>
         {feeAmount <= 0 && (
           <p className="mt-2 text-xs text-amber-700">Admin belum menetapkan biaya untuk periode ini.</p>
         )}
-        {subscriptions?.slice(0, 3).map((subscription) => (
+        {subscriptions?.slice(0, 5).map((subscription) => (
           <p key={subscription.subscription_id} className="mt-2 text-xs text-slate-500">
-            {subscription.billing_period === 'MONTHLY' ? 'Bulanan' : 'Tahunan'} · {subscription.status} · {formatRupiah(subscription.amount)}
+            {subscription.spot_name || 'Lapak'} · {subscription.billing_period === 'MONTHLY' ? 'Bulanan' : 'Tahunan'} · {subscription.status} · {formatRupiah(subscription.amount)}
             {subscription.redirect_url && subscription.status === 'PENDING' ? (
               <> · <a className="font-semibold text-sky-700 underline" href={subscription.redirect_url} target="_blank" rel="noreferrer">Lanjutkan pembayaran</a></>
             ) : null}
           </p>
         ))}
-        {checkoutUrl && (
-          <a href={checkoutUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex h-10 items-center rounded-lg bg-sky-700 px-4 text-sm font-semibold text-white">
-            Buka pembayaran Midtrans
-          </a>
-        )}
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
@@ -402,8 +406,16 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
             <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#0A1F44]"><Store className="h-5 w-5" />Tempat milik Anda</h2>
             {loading ? <p className="text-sm text-slate-500">Memuat tempat...</p> : spots.length === 0 ? <p className="text-sm text-slate-600">Belum ada tempat terdaftar.</p> : (
               <div className="space-y-3">
-                {spots.map((spot) => (
-                  <article key={spot.spot_id} className="rounded-lg border border-slate-200 p-4">
+                {spots.map((spot) => {
+                  const listingSubscription = subscriptionBySpot.get(spot.spot_id);
+                  const listingActive = listingSubscription?.status === 'ACTIVE';
+                  const pendingPayment =
+                    listingSubscription?.status === 'PENDING' || checkoutUrl?.spotId === spot.spot_id;
+                  const listingPaymentUrl =
+                    listingSubscription?.redirect_url ||
+                    (checkoutUrl?.spotId === spot.spot_id ? checkoutUrl.url : null);
+                  return (
+                    <article key={spot.spot_id} className="rounded-lg border border-slate-200 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold text-[#0A1F44]">{spot.name || spot.spot_code}</p>
@@ -412,18 +424,41 @@ export function InvestorDashboardView({ zones, onDataChanged }: InvestorDashboar
                       </div>
                       <SpotStatusBadge status={spot.spot_status} />
                     </div>
+                    <p className={`mt-2 text-xs font-semibold ${listingActive ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {listingActive
+                        ? `Biaya tayang ${listingSubscription?.billing_period === 'YEARLY' ? 'tahunan' : 'bulanan'} aktif sampai ${formatDateId(listingSubscription.ends_at || '')}`
+                        : pendingPayment
+                          ? 'Pembayaran biaya tayang sedang menunggu.'
+                          : 'Lapak belum ditayangkan. Selesaikan pembayaran biaya tayang.'}
+                    </p>
                     <p className="mt-2 text-xs text-slate-500">Pengajuan menunggu: {spot.pending_reviews} · Penyewa aktif: {spot.active_rentals} · Pendapatan: {formatRupiah(spot.paid_revenue)}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button type="button" onClick={() => editSpot(spot)} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 px-3 text-sm font-semibold text-[#0A1F44]"><Pencil className="h-4 w-4" /> Ubah</button>
-                      {['AVAILABLE', 'INACTIVE'].includes(spot.spot_status) && (
+                      {spot.spot_status === 'AVAILABLE' && (
                         <button type="button" disabled={busyKey === `spot-${spot.spot_id}`} onClick={() => toggleSpot(spot)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50">
-                          {spot.spot_status === 'INACTIVE' ? 'Aktifkan' : 'Nonaktifkan'}
+                          Nonaktifkan
                         </button>
+                      )}
+                      {spot.spot_status === 'INACTIVE' && listingActive && (
+                        <button type="button" disabled={busyKey === `spot-${spot.spot_id}`} onClick={() => toggleSpot(spot)} className="h-9 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700 disabled:opacity-50">
+                          Aktifkan
+                        </button>
+                      )}
+                      {!listingActive && !pendingPayment && (
+                        <button type="button" disabled={busyKey === `subscription-${spot.spot_id}` || feeAmount <= 0} onClick={() => startCheckout(spot.spot_id)} className="h-9 rounded-md bg-[#0A1F44] px-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                          {busyKey === `subscription-${spot.spot_id}` ? 'Menyiapkan pembayaran...' : `Bayar biaya tayang ${formatRupiah(feeAmount)}`}
+                        </button>
+                      )}
+                      {pendingPayment && listingPaymentUrl && (
+                        <a href={listingPaymentUrl} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md bg-sky-700 px-3 text-sm font-semibold text-white">
+                          Lanjutkan pembayaran
+                        </a>
                       )}
                       <button type="button" onClick={() => window.open(`https://www.google.com/maps?q=${spot.location.lat},${spot.location.lng}`, '_blank', 'noopener,noreferrer')} className="inline-flex h-9 items-center gap-1 rounded-md border border-slate-300 px-3 text-sm font-semibold text-slate-700"><MapPin className="h-4 w-4" /> Titik peta</button>
                     </div>
-                  </article>
-                ))}
+                    </article>
+                  );
+                })}
               </div>
             )}
           </section>

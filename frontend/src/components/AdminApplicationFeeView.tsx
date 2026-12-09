@@ -42,7 +42,7 @@ export function AdminApplicationFeeView() {
         yearly_amount: Number(yearlyAmount),
       });
       setFees(saved);
-      setMessage('Biaya aplikasi bulanan dan tahunan berhasil diperbarui.');
+      setMessage('Tarif biaya tayang bulanan dan tahunan berhasil diperbarui.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan biaya aplikasi.');
     } finally {
@@ -55,7 +55,7 @@ export function AdminApplicationFeeView() {
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44]">Pengaturan Biaya Aplikasi</h1>
         <p className="mt-1 text-base text-slate-600">
-          Tetapkan biaya langganan pemilik tempat. Pembayaran diproses lewat Midtrans.
+          Tetapkan tarif bulanan dan tahunan yang dibayar pemilik untuk menayangkan setiap lapak. Pembayaran diproses lewat Midtrans.
         </p>
       </header>
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</div>}
