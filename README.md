@@ -227,9 +227,11 @@ Admin sebelum pemilik dapat membayar.
 2. **Penolakan akses Pelaku Usaha:** dengan token Pelaku Usaha, kirim `POST /api/spots`,
    `PUT /api/spots/:spot_id`, dan endpoint CRUD zona. Backend harus menolak dengan `403`
    walau kontrol UI dilewati.
-3. **Investor:** masuk dengan `deyi_investor`; tambahkan tempat dengan titik di dalam zona
-   serta harga dan ukuran, ubah atau nonaktifkan tempat miliknya. Pastikan tempat lain
-   tidak dapat diubah, lalu tinjau pengajuan dan ringkasan tempatnya.
+3. **Investor:** masuk dengan `deyi_investor`; setelah Admin menetapkan tarif, tambahkan
+   lapak dengan titik di dalam zona, harga, dan ukuran. Bayar biaya tayang per lapak;
+   pastikan lapak baru muncul setelah Midtrans mengonfirmasi pembayaran dan tersembunyi
+   ketika masa tayangnya berakhir. Pemilik hanya dapat mengaktifkan lapak dengan biaya
+   tayang aktif.
 4. **Analyst:** masuk dengan `budi_analyst`; beri skor dan catatan pada evaluasi tertunda,
    setujui atau tolak, dan pastikan tidak dapat mengubah tempat atau meninjau pembayaran.
 5. **Admin:** masuk dengan `admin_sungailiat`; atur fee bulanan/tahunan, tinjau pengajuan,
